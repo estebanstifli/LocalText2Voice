@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.core.storyboard_profiles import RUNPOD_DEFAULTS, PROFILE_IDS, infer_profile
+from app.tts.qwen_downloads import QWEN_DOWNLOAD_DEFAULTS
 from app.core.litellm_video_models import LITELLM_VIDEO_DEFAULTS
 from app.core.video_storyboard_video_dashscope import DASHSCOPE_DEFAULTS, WAN_MODELS
 from app.core.direct_video_models import DEFAULTS as DIRECT_VIDEO_DEFAULTS, normalize as normalize_direct_video
@@ -186,6 +187,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "exaggeration": 0.5,
         "cfg_weight": 0.5,
     },
+    "qwen_downloads": deepcopy(QWEN_DOWNLOAD_DEFAULTS),
     "qwen": {
         "model": "custom_voice_0_6b",
         "language": "Spanish",
@@ -230,6 +232,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "beam_size": 1,
         "approve_threshold": 92.0,
         "max_retries": 0,
+        "empty_audio_retries": 3,
         "preload_model": False,
         "tail_analysis_enabled": False,
         "tail_autocut_enabled": False,
@@ -710,6 +713,7 @@ def _sanitize_core_settings(settings: dict[str, Any]) -> None:
         "audiocpp",
         "kokoro",
         "chatterbox",
+        "qwen_downloads",
         "qwen",
         "omnivoice",
         "indextts",
@@ -760,6 +764,7 @@ def _sanitize_core_settings(settings: dict[str, Any]) -> None:
     }
 
     review = settings["review"]
+    review["empty_audio_retries"] = _bounded_int(review.get("empty_audio_retries"), 0, 2147483647, 3)
     review["tail_analysis_enabled"] = bool(
         review.get("tail_analysis_enabled", False)
     )

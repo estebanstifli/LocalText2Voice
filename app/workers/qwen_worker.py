@@ -80,19 +80,30 @@ class QwenPreviewWorker(QObject):
 
     @Slot()
     def run(self) -> None:
+        output_path: Path | None = None
+        succeeded = False
         try:
-            output_path = Path(tempfile.gettempdir()) / "localtext2voice_qwen_preview.wav"
+            # Close the reserved file before the engine/Qt opens it on Windows.
+            with tempfile.NamedTemporaryFile(prefix="localtext2voice_qwen_preview_", suffix=".wav", delete=False) as temporary:
+                output_path = Path(temporary.name)
             self.manager.synthesize(
                 self.preview_text,
                 output_path,
                 self.voice_config,
             )
+            succeeded = True
             self.finished.emit(str(output_path))
         except (QwenError, TTSEngineError) as exc:
             self.failed.emit(str(exc))
         except Exception as exc:
             traceback.print_exc()
             self.failed.emit(f"Unexpected Qwen3 TTS preview error: {exc}")
+        finally:
+            if not succeeded and output_path is not None:
+                try:
+                    output_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
 
 class QwenHardwareWorker(QObject):

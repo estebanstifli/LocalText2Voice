@@ -66,7 +66,10 @@ def test_token_persistence_and_public_settings_redaction(tmp_path, token, expect
 
 def test_download_token_is_not_persisted_in_portable_projects(tmp_path):
     store = AudiobookStore(tmp_path / "books.sqlite3")
-    settings = {"hf_token": "hf_project_secret_test", "ui_language": "es"}
+    settings = {
+        "hf_token": "hf_project_secret_test", "ui_language": "es",
+        "qwen_downloads": {"offline": True, "pip_find_links": "D:/local-wheels"},
+    }
     book = store.create_audiobook(
         "Hello", {}, tmp_path / "exports", "safe_chunks", "single",
         "Token test", settings, tmp_path / "project",
@@ -74,8 +77,10 @@ def test_download_token_is_not_persisted_in_portable_projects(tmp_path):
 
     def check(saved):
         assert "hf_token" not in json.loads(saved.project_settings_json)
+        assert "qwen_downloads" not in json.loads(saved.project_settings_json)
         manifest = saved.project_dir / PROJECT_MANIFEST_NAME
         assert "hf_project_secret_test" not in manifest.read_text(encoding="utf-8")
+        assert "qwen_downloads" not in json.loads(manifest.read_text(encoding="utf-8"))["project_settings"]
 
     check(book)
     check(store.update_project_settings(book.id, settings))
@@ -87,6 +92,7 @@ def test_download_token_is_not_persisted_in_portable_projects(tmp_path):
     manifest = book.project_dir / PROJECT_MANIFEST_NAME
     data = json.loads(manifest.read_text(encoding="utf-8"))
     data["project_settings"]["hf_token"] = settings["hf_token"]
+    data["project_settings"]["qwen_downloads"] = settings["qwen_downloads"]
     manifest.write_text(json.dumps(data), encoding="utf-8")
     imported = AudiobookStore(tmp_path / "imported.sqlite3").import_project_manifest(manifest)
     check(imported)

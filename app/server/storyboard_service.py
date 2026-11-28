@@ -700,6 +700,13 @@ class StoryboardService:
                 required = "image_path" if operation == "edit_frames" else "video_path" if operation in {"extract", "edit_video"} else ""
                 if required and not Path(scene.get(required) or "").is_file():
                     raise ValueError(f"Missing {required} for scene {scene_id}")
+        if operation == "videos" and arguments.get("end_frame_paths"):
+            from app.core.storyboard_video_references import validate_video_end_frame
+            if set(arguments["end_frame_paths"]) - set(arguments["scene_ids"]):
+                raise ValueError("end_frame_paths keys must be included in scene_ids")
+            config = self.settings(state)
+            for scene_id, path in arguments["end_frame_paths"].items():
+                validate_video_end_frame(self.scene(state, scene_id), config, path)
         if "entity_id" in arguments:
             entity = self.entity(state, arguments["entity_id"])[1]
             if arguments.get("state_id"):
@@ -768,6 +775,8 @@ class StoryboardService:
             args["scene_ids"] = [i for i in args["scene_ids"] if i not in done]
             if not args["scene_ids"]:
                 raise ValueError("No pending scenes")
+            if "end_frame_paths" in args:
+                args["end_frame_paths"] = {i: path for i, path in args["end_frame_paths"].items() if i in args["scene_ids"]}
         return self.submit(project_id, expected_revision, job["operation"], args, idempotency_key)
 
     def sb_generate_frames(self, project_id: str, expected_revision: str, scene_ids: list[str], assign: bool = True, idempotency_key: str = "") -> dict:
@@ -780,9 +789,12 @@ class StoryboardService:
         """Queue edits of existing frames with the configured image-edit provider."""
         return self.submit(project_id, expected_revision, "edit_frames", dict(scene_ids=scene_ids, instruction=instruction, assign=assign), idempotency_key)
 
-    def sb_generate_videos(self, project_id: str, expected_revision: str, scene_ids: list[str], assign: bool = True, idempotency_key: str = "") -> dict:
-        """Queue scene clips using configured video provider, video_prompt and frame role."""
-        return self.submit(project_id, expected_revision, "videos", dict(scene_ids=scene_ids, assign=assign), idempotency_key)
+    def sb_generate_videos(self, project_id: str, expected_revision: str, scene_ids: list[str], assign: bool = True, idempotency_key: str = "", end_frame_paths: dict[str, str] | None = None) -> dict:
+        """Queue scene clips using configured video provider, video_prompt and frame role. Optional end_frame_paths maps selected scene IDs to local final-image paths (Alibaba Cloud wan2.7-i2v or LTX); the existing scene image/reference remains the first frame. Omit scenes from the map to generate without a final frame."""
+        arguments = dict(scene_ids=scene_ids, assign=assign)
+        if end_frame_paths:
+            arguments["end_frame_paths"] = {i: str(Path(path).resolve()) for i, path in end_frame_paths.items()}
+        return self.submit(project_id, expected_revision, "videos", arguments, idempotency_key)
 
     def sb_generate_reference(self, project_id: str, expected_revision: str, entity_id: str, prompt: str, state_id: str = "", assign: bool = True, idempotency_key: str = "") -> dict:
         """Generate entity/state reference with agent prompt plus project style; queued without UI."""
@@ -889,7 +901,7 @@ class StoryboardService:
             from app.core.video_storyboard_video_comfyui import generate_storyboard_scene_video, prepare_video_runtime
             prepare_video_runtime(config, status=status)
             plan = {**state["plan"], "source": state.get("source", {})}
-            return generate_storyboard_scene_video(scene, plan, config, target, prompt=scene.get("video_prompt", ""), frame_role=scene.get("video_frame_role", "start"), status=status, cancelled=event.is_set)
+            return generate_storyboard_scene_video(scene, plan, config, target, prompt=scene.get("video_prompt", ""), frame_role=scene.get("video_frame_role", "start"), status=status, cancelled=event.is_set, end_frame_path=args.get("end_frame_paths", {}).get(scene["scene_id"]))
         if op == "render":
             from app.core.video_storyboard_renderer import render_storyboard_video
             return render_storyboard_video(state["scenes"], Path(state["source"]["audio_path"]), target, config, progress=status, cancelled=event.is_set)

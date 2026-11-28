@@ -30,7 +30,7 @@ from .project_paths import ProjectPaths
 from .project_output import output_preferences, resolve_project_output
 from .text_processor import TextChunk
 
-CURRENT_DB_SCHEMA_VERSION = 7
+CURRENT_DB_SCHEMA_VERSION = 8
 PROJECT_MANIFEST_NAME = "project.localtext2voice.json"
 LEGACY_PROJECT_MANIFEST_NAME = "project.json"
 _LOCKED_LEGACY_MANIFESTS: set[Path] = set()
@@ -248,6 +248,7 @@ class AudiobookStore:
         audiobook_uuid = str(uuid.uuid4())
         project_settings = dict(project_settings or {})
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         project_dir = project_dir or self.root_dir / audiobook_uuid
         project_dir.mkdir(parents=True, exist_ok=True)
         now = self._now()
@@ -351,6 +352,27 @@ class AudiobookStore:
             ).fetchall()
         return [self._row_to_audiobook(row) for row in rows]
 
+    def generation_source_status(self, audiobook_id: int, text: str) -> str:
+        """Return new, unchanged, changed or unknown independently of saved drafts.
+
+        Old projects without a generation snapshot cannot safely resume: their
+        saved source may already have been edited after generation.
+        """
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT generation_source_hash, clean_audio_path, mix_audio_path, "
+                "EXISTS(SELECT 1 FROM audiobook_segments WHERE audiobook_id = audiobooks.id) AS has_segments "
+                "FROM audiobooks WHERE id = ?", (audiobook_id,),
+            ).fetchone()
+        if row is None:
+            return "new"
+        snapshot = str(row["generation_source_hash"] or "")
+        if snapshot:
+            return "unchanged" if snapshot == self._hash_text(text.strip()) else "changed"
+        if row["has_segments"] or row["clean_audio_path"] or row["mix_audio_path"]:
+            return "unknown"
+        return "new"
+
     def save_audiobook_project(
         self,
         audiobook_id: int,
@@ -364,6 +386,7 @@ class AudiobookStore:
     ) -> StoredAudiobook:
         project_settings = dict(project_settings or {})
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         now = self._now()
         with self._connect() as connection:
             connection.execute(
@@ -426,6 +449,7 @@ class AudiobookStore:
     ) -> StoredAudiobook:
         project_settings = dict(project_settings)
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         with self._connect() as connection:
             connection.execute(
                 "UPDATE audiobooks SET project_settings_json = ?, updated_at = ? WHERE id = ?",
@@ -532,6 +556,11 @@ class AudiobookStore:
                     shutil.copy2(item, destination)
         now = self._now()
         with self._connect() as connection:
+            connection.execute(
+                "UPDATE audiobooks SET generation_source_hash = "
+                "(SELECT generation_source_hash FROM audiobooks WHERE id = ?) WHERE id = ?",
+                (source_id, clone.id),
+            )
             source_rows = connection.execute(
                 """
                 SELECT sequence_index, chapter_index, chapter_title,
@@ -675,6 +704,7 @@ class AudiobookStore:
         engine_config = self._json_to_dict(data.get("engine_config", {}))
         project_settings = self._json_to_dict(data.get("project_settings", {}))
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         output_dir = self._path_from_manifest(data.get("output_dir"), project_dir)
         if not str(output_dir) or str(output_dir) == ".":
             output_dir = project_dir / "exports"
@@ -764,6 +794,10 @@ class AudiobookStore:
             connection.execute(
                 "DELETE FROM audiobook_segments WHERE audiobook_id = ?",
                 (audiobook_id,),
+            )
+            connection.execute(
+                "UPDATE audiobooks SET generation_source_hash = ? WHERE id = ?",
+                (str(data.get("generation_source_hash") or ""), audiobook_id),
             )
             imported_segment_ids: dict[int, int] = {}
             segments = data.get("segments", [])
@@ -1014,10 +1048,10 @@ class AudiobookStore:
                 if int(row["id"]) not in retained:
                     connection.execute("DELETE FROM audiobook_segments WHERE id = ?", (row["id"],))
             connection.execute(
-                "UPDATE audiobooks SET status = ?, mix_audio_path = '', "
+                "UPDATE audiobooks SET status = ?, generation_source_hash = ?, mix_audio_path = '', "
                 "mix_mp3_path = '', "
                 "updated_at = ? WHERE id = ?",
-                ("rendering", now, audiobook.id),
+                ("rendering", self._hash_text(audiobook.source_text.strip()), now, audiobook.id),
             )
         refreshed = self.get_audiobook(audiobook.id)
         if refreshed is not None:
@@ -1975,6 +2009,12 @@ class AudiobookStore:
                 ON audio_events(audiobook_id, source_position)
                 """
             )
+            if "generation_source_hash" not in {
+                str(row["name"]) for row in connection.execute("PRAGMA table_info(audiobooks)")
+            }:
+                connection.execute(
+                    "ALTER TABLE audiobooks ADD COLUMN generation_source_hash TEXT NOT NULL DEFAULT ''"
+                )
             self._ensure_manifest_schema(connection)
 
     @staticmethod
@@ -2015,6 +2055,12 @@ class AudiobookStore:
         connection.execute(
             "CREATE TRIGGER IF NOT EXISTS manifest_audiobook_update AFTER UPDATE ON audiobooks "
             f"WHEN {changed} BEGIN UPDATE project_manifest_state SET revision = revision + 1 "
+            "WHERE audiobook_id = NEW.id; END"
+        )
+        connection.execute(
+            "CREATE TRIGGER IF NOT EXISTS manifest_generation_source_update AFTER UPDATE ON audiobooks "
+            "WHEN NEW.generation_source_hash IS NOT OLD.generation_source_hash "
+            "BEGIN UPDATE project_manifest_state SET revision = revision + 1 "
             "WHERE audiobook_id = NEW.id; END"
         )
         for table in ("audiobook_segments", "audio_events"):
@@ -2409,6 +2455,7 @@ class AudiobookStore:
         project_settings = self._json_to_dict(audiobook.project_settings_json)
         project_settings.pop("current_project_id", None)
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         manifest = {
             "schema": "localtext2voice.project",
             "version": 2,
@@ -2417,6 +2464,7 @@ class AudiobookStore:
             "title": audiobook.title,
             "source_text": audiobook.source_text,
             "source_hash": self._hash_text(audiobook.source_text),
+            "generation_source_hash": str(book_row["generation_source_hash"] or ""),
             "output_dir": manifest_path(audiobook.output_dir, project_dir),
             "split_mode": audiobook.split_mode,
             "export_mode": audiobook.export_mode,

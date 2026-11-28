@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from app.tts.audiocpp_config import VOXCPM_MODELS
+from app.ui.temporary_audio_preview import TemporaryAudioPreview
+from app.ui.qwen_download_settings import QwenDownloadSettingsDialog
 
 from app.core.storyboard_provider_label import active_provider_label
 from app.core.project_rename import relocate_markup, relocate_paths, safe_project_folder_name
@@ -1106,6 +1108,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         self.qwen_audio_output = QAudioOutput(self)
         self.qwen_sample_player = QMediaPlayer(self)
         self.qwen_sample_player.setAudioOutput(self.qwen_audio_output)
+        self.qwen_temporary_preview = TemporaryAudioPreview(self.qwen_sample_player)
         self.qwen_sample_player.playbackStateChanged.connect(
             self._on_qwen_playback_state_changed
         )
@@ -6686,6 +6689,17 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         tail_help.setWordWrap(True)
         tail_form.addRow("", tail_help)
         layout.addWidget(tail_group)
+        empty_group = QGroupBox(self.tr("review_empty_audio_title", "Empty audio recovery"))
+        empty_form = QFormLayout(empty_group)
+        self.review_empty_audio_retries_spin = QSpinBox()
+        self.review_empty_audio_retries_spin.setRange(0, 2147483647)
+        self.review_empty_audio_retries_spin.setValue(3)
+        self.review_empty_audio_retries_spin.valueChanged.connect(lambda _value: self._save_settings())
+        empty_form.addRow(self.tr("review_empty_audio_retries", "Retries (0 = unlimited)"), self.review_empty_audio_retries_spin)
+        empty_help = QLabel(self.tr("review_empty_audio_help", "Retries after empty synthesis, independently of Whisper. Default: 3 additional attempts. A value of 0 means unlimited retries until success or cancellation. Other errors stop generation."))
+        empty_help.setWordWrap(True)
+        empty_form.addRow(empty_help)
+        layout.addWidget(empty_group)
         layout.addStretch(1)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -8303,6 +8317,10 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         self.qwen_install_button = QPushButton(self.tr("install", "Install"))
         self.qwen_install_button.setIcon(ui_icon("apply"))
         self.qwen_install_button.clicked.connect(self._install_qwen)
+        self.qwen_download_settings_button = QPushButton(
+            self.tr("qwen_download_settings", "Qwen Download settings")
+        )
+        self.qwen_download_settings_button.clicked.connect(self._configure_qwen_downloads)
         self.qwen_remove_button = QPushButton(self.tr("remove", "Remove"))
         self.qwen_remove_button.setIcon(ui_icon("delete"))
         self.qwen_remove_button.clicked.connect(self._remove_qwen)
@@ -8364,6 +8382,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         layout.addLayout(form)
         layout.addLayout(actions)
         layout.addWidget(self.qwen_model_help_label)
+        layout.addWidget(self.qwen_download_settings_button)
         layout.addWidget(self.qwen_progress_bar)
         layout.addWidget(self.qwen_preview_frame)
         layout.addWidget(helper)
@@ -8599,6 +8618,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             )
         )
         self.qwen_install_button.setEnabled(not operation_running)
+        self.qwen_download_settings_button.setEnabled(not operation_running)
         self.qwen_remove_button.setEnabled(
             (runtime_ready or self.qwen_manager.install_dir.exists())
             and not operation_running
@@ -8623,6 +8643,15 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
 
     def _install_qwen(self) -> None:
         self._show_tts_engine_install_dialog("qwen")
+
+    def _configure_qwen_downloads(self) -> None:
+        dialog = QwenDownloadSettingsDialog(
+            self.settings.get("qwen_downloads", {}), self.qwen_manager.cache_dir,
+            self.tr, self,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.settings["qwen_downloads"] = dialog.values()
+            self.settings_manager.save(self.settings)
 
     def _remove_qwen(self) -> None:
         if self.preloaded_tts_engine_id == "qwen":
@@ -8742,6 +8771,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         voice_config = self._qwen_voice_config_for_ui()
         if voice_config is None:
             return
+        self.qwen_temporary_preview.release()
         thread = QThread(self)
         worker = QwenPreviewWorker(
             QwenManager(),
@@ -8780,8 +8810,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             self.tr("qwen_preview_ready", "Playing Qwen3 TTS preview."),
             busy=False,
         )
-        self.qwen_sample_player.setSource(QUrl.fromLocalFile(path))
-        self.qwen_sample_player.play()
+        self.qwen_temporary_preview.play(path)
         self.log_view.append_event(
             self.tr("qwen_preview_ready", "Playing Qwen3 TTS preview.")
         )
@@ -15910,6 +15939,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             float(review.get("approve_threshold", 92.0))
         )
         self.review_max_retries_spin.setValue(int(review.get("max_retries", 0)))
+        self.review_empty_audio_retries_spin.setValue(int(review.get("empty_audio_retries", 3)))
         self.review_tail_enabled_checkbox.setChecked(
             bool(review.get("tail_analysis_enabled", False))
         )
@@ -16831,6 +16861,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         snapshot.pop("projects_dir", None)
         snapshot.pop("sidebar_collapsed", None)
         snapshot.pop("hf_token", None)
+        snapshot.pop("qwen_downloads", None)
         snapshot["current_project_id"] = self.current_audiobook_id
         return snapshot
 
@@ -17159,6 +17190,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         project_settings = json.loads(json.dumps(self.settings, default=str))
         project_settings.pop("current_project_id", None)
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         task_title = str(payload.get("title", "")).strip() or self.tr(
             "bulk_audiobooks", "Bulk Audiobooks"
         )
@@ -17793,6 +17825,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
                     project_settings.pop("sidebar_collapsed", None)
                     # Download authentication belongs to this installation, not a book.
                     project_settings.pop("hf_token", None)
+                    project_settings.pop("qwen_downloads", None)
                     if self.settings.get("document_source") and "book_metadata" not in project_settings:
                         self.settings.pop("book_metadata", None)
                     self.settings.pop("document_source", None)
@@ -18674,29 +18707,52 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             path and Path(path).is_file()
             for path in (audiobook.clean_audio_path, audiobook.mix_audio_path)
         )
-        if not has_audio and not has_export:
+        source_status = self.audiobook_store.generation_source_status(
+            self.current_audiobook_id, self.text_editor.toPlainText(),
+        )
+        can_resume = source_status in {"new", "unchanged"}
+        if not has_audio and not has_export and can_resume:
             return "resume"
         dialog = QMessageBox(self)
         dialog.setWindowTitle(self.tr("generation_existing_audio", "This project already has audio"))
         dialog.setIcon(QMessageBox.Icon.Question)
-        dialog.setText(self.tr(
-            "generation_existing_audio_message",
-            "Continue generation reuses valid segments whose text, voice and settings still match, "
-            "and generates pending, failed or changed segments. If everything already matches, "
-            "the audio is ready and only the export is rebuilt.\n\n"
-            "Regenerate all generates every segment again. Previous audio is kept until its replacement succeeds.",
-        ))
+        if source_status == "changed":
+            message = self.tr(
+                "generation_source_changed",
+                "The Stage 1 text has changed since generation started. Continue generation is unavailable.\n\n"
+                "Choose Regenerate all to generate Stage 2 again from the current text, "
+                "or cancel and edit individual segments in Review. Changes made in Review "
+                "are not carried over when regenerating from Stage 1.",
+            )
+        elif source_status == "unknown":
+            message = self.tr(
+                "generation_source_unknown",
+                "The original generation text cannot be verified for this older project, "
+                "so Continue generation is unavailable.\n\nChoose Regenerate all to generate "
+                "Stage 2 again, or cancel and work with the existing segments in Review.",
+            )
+        else:
+            message = self.tr(
+                "generation_existing_audio_message",
+                "Continue generation is available only while the Stage 1 text is unchanged. "
+                "It reuses valid segments with matching voice and settings and generates pending, "
+                "failed or outdated audio. If everything matches, only the export is rebuilt.\n\n"
+                "Regenerate all generates every segment again from Stage 1, replacing any "
+                "segment edits made in Review. Previous audio is kept until its replacement succeeds.",
+            )
+        dialog.setText(message)
         resume = dialog.addButton(
             self.tr("generation_continue", "Continue generation"), QMessageBox.ButtonRole.AcceptRole,
         )
+        resume.setEnabled(can_resume)
         regenerate = dialog.addButton(
             self.tr("generation_regenerate_all", "Regenerate all"), QMessageBox.ButtonRole.ActionRole,
         )
         cancel = dialog.addButton(self.tr("cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
-        dialog.setDefaultButton(resume)
+        dialog.setDefaultButton(resume if can_resume else cancel)
         dialog.setEscapeButton(cancel)
         dialog.exec()
-        if dialog.clickedButton() is resume:
+        if can_resume and dialog.clickedButton() is resume:
             return "resume"
         if dialog.clickedButton() is regenerate:
             return "regenerate"
@@ -20949,6 +21005,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             self.review_beam_spin,
             self.review_threshold_spin,
             self.review_max_retries_spin,
+            self.review_empty_audio_retries_spin,
             self.review_tail_enabled_checkbox,
             self.review_tail_autocut_checkbox,
             self.review_tail_safety_spin,
@@ -21265,6 +21322,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
                     "beam_size": self.review_beam_spin.value(),
                     "approve_threshold": self.review_threshold_spin.value(),
                     "max_retries": self.review_max_retries_spin.value(),
+                    "empty_audio_retries": self.review_empty_audio_retries_spin.value(),
                     "preload_model": self.whisper_model_loaded,
                     "tail_analysis_enabled": (
                         self.review_tail_enabled_checkbox.isChecked()
@@ -21717,4 +21775,5 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         if shared_engine_action in {"shutdown", "none"}:
             self.local_server_controller.stop()
         self._save_settings()
+        self.qwen_temporary_preview.release()
         event.accept()

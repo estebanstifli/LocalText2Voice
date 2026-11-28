@@ -185,6 +185,35 @@ ordered time ranges from a scene's existing clip. `sb_extract_video_frame` retur
 an image asset for a specified time; preview that candidate by its asset ID.
 `sb_preview` renders at most 24 images per contact sheet; select scenes to paginate.
 
+For **Alibaba Cloud Wan 2.7 I2V** (`video_provider="dashscope"`,
+`dashscope_video.model="wan2.7-i2v"`) or **LTX** (`video_provider="ltx"`,
+`ltx-2-3-fast` or `ltx-2-5-fast`), `sb_generate_videos` also accepts optional
+`end_frame_paths`: a map of selected scene IDs to local final-frame image paths.
+Use absolute paths accessible to the LocalText2Voice host. Each mapped scene
+keeps its existing first frame (`image_path` with `video_frame_role="start"`, or
+`"none"` plus one explicit video reference). A final image supplements that first
+frame; it does not replace it or set `video_frame_role="end"`.
+
+```json
+{"project_id": "42", "expected_revision": "<current revision>",
+ "scene_ids": ["001", "002"],
+ "end_frame_paths": {"001": "C:/images/scene_001_final.png"}}
+```
+
+Here only scene `001` uses a final frame. Omit `end_frame_paths`, pass `null` or
+`{}`, or leave a scene out of the map to retain the normal first-frame workflow.
+Wan files must be PNG, JPEG, WebP or BMP, at most 20 MB each. LTX accepts PNG,
+JPEG or WebP (local files up to 30 MB); each encoded data URI must fit within
+7 MB. The existing LTX image loader converts oversized images to JPEG when
+possible and rejects files that still exceed that limit. LTX sends `image_uri`
+and `last_frame_uri` to `/v2/image-to-video` using the scene's duration rounded
+to a supported value (6 seconds is supported by both LTX models).
+Unknown/unselected scene IDs, missing files and unsupported providers/models
+are rejected before queuing.
+Paths are saved with the job and retained for pending scenes on `sb_retry_job`;
+keep those source files available until generation/retries finish. This is a
+per-job option and does not change the scene's saved image or references.
+
 Generation, references and rendering reuse the application's provider and FFmpeg
 implementations. Provider-specific limitations still apply (accepted references,
 video lengths, image sizes, start/end frames). There is no claim that every model

@@ -1,4 +1,6 @@
 {
+  "generation_source_unknown": "无法验证此旧项目生成时使用的原始文本，因此无法继续生成。\n\n请选择全部重新生成以重新生成第 2 阶段；或取消并在 Review 中处理现有片段。",
+  "generation_source_changed": "第 1 阶段的文本自开始生成后已被修改，无法继续生成。\n\n请选择全部重新生成，使用当前文本重新生成第 2 阶段；或取消并在 Review 中编辑单个片段。从第 1 阶段重新生成时，不会保留 Review 中的修改。",
   "model": "模型",
   "compute_device": "后端",
   "reference_text": "参考转录文本",
@@ -2205,9 +2207,24 @@
   "segment_engine_missing_transcript": "请输入参考音频的准确转录文本。",
   "segment_engine_invalid_wav": "此引擎要求非空的未压缩 PCM WAV 参考音频。",
   "generation_existing_audio": "此项目已有音频",
-  "generation_existing_audio_message": "继续生成会复用文本、声音和设置仍然匹配的有效片段，并生成待处理、失败或已修改的片段。如果所有片段均匹配，音频已准备就绪，只需重新导出。\n\n全部重新生成会再次生成每个片段。在替换成功之前，将保留原有音频。",
+  "generation_existing_audio_message": "只有第 1 阶段的文本未更改时才能继续生成。语音和设置匹配的有效片段会被复用，待处理、失败或已过时的音频会重新生成。如果全部匹配，则只重新导出。\n\n全部重新生成会根据第 1 阶段重新生成所有片段，并替换在 Review 中所做的修改。旧音频会保留到替代音频成功生成。",
   "generation_continue": "继续生成",
   "generation_regenerate_all": "全部重新生成",
   "hf_token_label": "访问令牌（可选）",
-  "hf_token_help": "使用只读令牌下载 Hugging Face 模型。令牌保存在本地 config.json 中，并应用于新的下载进程。留空则使用 HF_TOKEN 或引擎缓存文件夹中已有的 Hugging Face 登录信息。"
+  "hf_token_help": "使用只读令牌下载 Hugging Face 模型。令牌保存在本地 config.json 中，并应用于新的下载进程。留空则使用 HF_TOKEN 或引擎缓存文件夹中已有的 Hugging Face 登录信息。",
+  "review_empty_audio_title": "空音频恢复",
+  "review_empty_audio_retries": "重试次数（0 = 无限制）",
+  "review_empty_audio_help": "生成空音频后重试，此设置独立于 Whisper。默认额外重试 3 次。0 表示无限重试，直到成功或取消。其他错误会停止生成。",
+  "qwen_download_settings": "Qwen 下载设置",
+  "qwen_download_help": "空字段沿用环境变量或默认来源。离线模式需要已安装的 Python、全部依赖 wheel 和完整的模型缓存。镜像仍可能重定向到被阻断的 CDN。",
+  "qwen_pip_index": "Python 软件包索引",
+  "qwen_torch_index": "PyTorch 索引（可选）",
+  "qwen_hf_endpoint": "Hugging Face 端点",
+  "qwen_wheel_directory": "离线 wheel 目录",
+  "qwen_offline": "离线安装（不下载）",
+  "qwen_xet_auto": "自动（使用镜像时禁用）",
+  "qwen_xet_disable": "禁用 Xet",
+  "qwen_xet_allow": "允许 Xet",
+  "qwen_stall_timeout": "下载无进度超时（秒）",
+  "qwen_cache_directory": "离线模型缓存：{path}"
 }

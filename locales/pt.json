@@ -1,4 +1,6 @@
 {
+  "generation_source_unknown": "Não é possível verificar o texto original usado para gerar este projeto antigo. Por isso, continuar a geração está indisponível.\n\nEscolha Regenerar tudo para recriar a etapa 2, ou cancele e trabalhe com os segmentos existentes em Review.",
+  "generation_source_changed": "O texto da etapa 1 foi alterado desde o início da geração. Não é possível continuar a geração.\n\nEscolha Regenerar tudo para recriar a etapa 2 com o texto atual, ou cancele e edite segmentos individuais em Review. As alterações de Review não são mantidas ao regenerar a partir da etapa 1.",
   "model": "Modelo",
   "compute_device": "Backend",
   "reference_text": "Transcrição de referência",
@@ -2205,9 +2207,24 @@
   "segment_engine_missing_transcript": "Digite a transcrição exata do áudio de referência.",
   "segment_engine_invalid_wav": "Este motor exige uma referência WAV PCM não comprimida e não vazia.",
   "generation_existing_audio": "Este projeto já contém áudio",
-  "generation_existing_audio_message": "Continuar geração reutiliza os segmentos válidos cujo texto, voz e configurações ainda correspondem, e gera os segmentos pendentes, com falha ou alterados. Se tudo corresponder, o áudio já está pronto e apenas a exportação é reconstruída.\n\nGerar tudo novamente recria cada segmento. O áudio anterior é mantido até a substituição ser concluída com sucesso.",
+  "generation_existing_audio_message": "Só é possível continuar a geração se o texto da etapa 1 não tiver mudado. Os segmentos válidos com voz e configurações correspondentes são reutilizados; áudios pendentes, com falha ou desatualizados são gerados. Se tudo corresponder, apenas a exportação será reconstruída.\n\nRegenerar tudo recria todos os segmentos a partir da etapa 1 e substitui as alterações feitas em Review. O áudio anterior é mantido até que a substituição seja gerada com sucesso.",
   "generation_continue": "Continuar geração",
   "generation_regenerate_all": "Gerar tudo novamente",
   "hf_token_label": "Token de acesso (opcional)",
-  "hf_token_help": "Use um token de leitura para baixar modelos do Hugging Face. Ele é salvo localmente em config.json e se aplica aos novos processos de download. Deixe vazio para usar HF_TOKEN ou uma sessão do Hugging Face existente na pasta de cache do motor."
+  "hf_token_help": "Use um token de leitura para baixar modelos do Hugging Face. Ele é salvo localmente em config.json e se aplica aos novos processos de download. Deixe vazio para usar HF_TOKEN ou uma sessão do Hugging Face existente na pasta de cache do motor.",
+  "review_empty_audio_title": "Recuperação de áudio vazio",
+  "review_empty_audio_retries": "Novas tentativas (0 = ilimitadas)",
+  "review_empty_audio_help": "Novas tentativas após uma síntese vazia, independentemente do Whisper. Predefinição: 3 tentativas adicionais. O valor 0 tenta sem limite até ter sucesso ou cancelar. Outros erros interrompem a geração.",
+  "qwen_download_settings": "Configurações de download do Qwen",
+  "qwen_download_help": "Campos vazios usam as variáveis de ambiente ou a fonte padrão. O modo offline requer Python, todos os pacotes wheel e o cache completo do modelo. Um espelho pode redirecionar para uma CDN bloqueada.",
+  "qwen_pip_index": "Índice de pacotes Python",
+  "qwen_torch_index": "Índice do PyTorch (opcional)",
+  "qwen_hf_endpoint": "Servidor do Hugging Face",
+  "qwen_wheel_directory": "Pasta de pacotes wheel offline",
+  "qwen_offline": "Instalação offline (sem downloads)",
+  "qwen_xet_auto": "Automático (desativar com espelhos)",
+  "qwen_xet_disable": "Desativar Xet",
+  "qwen_xet_allow": "Permitir Xet",
+  "qwen_stall_timeout": "Tempo sem progresso antes de cancelar (segundos)",
+  "qwen_cache_directory": "Cache do modelo offline: {path}"
 }

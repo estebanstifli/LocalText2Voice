@@ -28,6 +28,23 @@ def single_video_reference(scene, frame_role):
     return paths[0] if paths else None
 
 
+def validate_video_end_frame(scene, settings, end_frame_path):
+    """Validate an optional second frame before any batch item is submitted."""
+    provider = settings.get("video_provider")
+    role = scene.get("video_frame_role", "start")
+    if provider == "dashscope":
+        from app.core.video_storyboard_video_dashscope import reference_image, resolve_end_frame, validate_image
+        resolve_end_frame(settings, end_frame_path)
+        validate_image(reference_image(scene, role))
+    elif provider == "ltx":
+        from app.core.direct_video_models import configuration
+        from app.core.video_provider_ltx import LtxAdapter
+        LtxAdapter().build(scene, configuration(settings), scene.get("video_prompt", ""), role,
+                           end_frame_path=end_frame_path)
+    else:
+        raise ValueError("An additional ending frame is supported only by Alibaba Cloud Wan 2.7 I2V (wan2.7-i2v) or LTX.")
+
+
 def resolve_runpod_video_references(scene, frame_role, config):
     from app.core.runpod_video_models import model_id
     config = dict(config)

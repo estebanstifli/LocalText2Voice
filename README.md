@@ -31,19 +31,26 @@ LocalText2Voice is a free desktop app for long-form AI voice and video productio
 
 The workflow is designed for long projects: import or write a script, generate narration, review and correct segments, build an audio mix, then use Video Storyboard to plan scenes, generate visuals, assemble motion, and render a long-form MP4. Local engines keep data on the user's computer; cloud providers are optional and clearly configured.
 
-## What's New In 3.0.1
+## What's New In 3.0.2
 
 - **Resume interrupted narration:** continue an existing project without repeating
-  valid, unchanged segments, or explicitly regenerate everything. Failed, missing
-  and changed segments are generated again; incomplete audio cannot be exported.
-- **audio.cpp v0.9.5:** updated, checksum-verified native runtime downloads while
-  retaining the existing GGUF model weights. Optional models stay outside the installer.
-- **Optional Hugging Face token:** configure download authentication in Advanced
-  Settings. The token stays local and is excluded from portable project settings.
-- **Safer output folders:** older project-relative export paths are resolved before
-  creating a new project, without changing explicitly chosen absolute destinations.
+  valid segments while the Stage 1 script remains unchanged, or explicitly regenerate
+  everything. Editing the Stage 1 text requires regenerating all of Stage 2.
+  For individual corrections after generation, edit and regenerate segments in Review.
+  Continue repairs failed, missing or outdated audio; incomplete audio cannot be exported.
+  The generation script fingerprint survives saving, reopening, copying and importing
+  projects. Older generated projects without this fingerprint require one full
+  regeneration to enable Continue; their existing audio remains available in Review.
+- **Qwen download recovery:** configure mirrors or a complete offline installation,
+  see byte progress and stop stalled downloads with an actionable error.
+  Consecutive voice previews no longer reuse a WAV still locked by Windows playback.
+- **Configurable empty-audio recovery:** Settings > Review now controls additional
+  synthesis attempts independently of Whisper (default: 3; 0 means unlimited until
+  success or cancellation). Other errors still stop generation.
+- **MCP video ending frames:** `sb_generate_videos` accepts per-scene final images
+  for Alibaba Cloud Wan 2.7 I2V and LTX, validated before a batch starts.
 
-See the [3.0.1 release notes](docs/releases/v3.0.1.md) and [changelog](CHANGELOG.md).
+See the [3.0.2 release notes](docs/releases/v3.0.2.md) and [changelog](CHANGELOG.md).
 
 ## Version 3.0: Native TTS With audio.cpp
 
@@ -343,6 +350,14 @@ Qwen3 TTS exposes two independently downloadable checkpoints in Settings:
   are only passed through the accelerated CUDA backend; CPU generation clones
   the expression present in the reference audio.
 
+For restricted networks, **Qwen Download settings** provides package/PyTorch
+mirrors, a Hugging Face endpoint, an offline wheel directory and offline mode.
+Downloads report bytes and stop with an actionable error after 60 seconds
+without progress (configurable); model loading is not subject to that timeout.
+See [Qwen downloads and offline installation](docs/QWEN_OFFLINE_INSTALL.md) for
+the exact `hf-cache/hub` layout and preparation commands. Qwen continues to use
+its Python runtime. Precision **Auto** already uses float32 on CPU.
+
 ### Voice Library
 
 - Manage voices from the selected engine.
@@ -422,9 +437,10 @@ the project. Regenerating a segment publishes its replacement only after the new
 audio is valid; a failed replacement leaves the previous WAV intact. Incomplete
 projects cannot be exported or rebuilt from Review.
 
-Empty WAV synthesis has a fixed limit of three attempts (two retries). This is
-separate from Whisper transcript-review retries; changing `review.max_retries`
-does not change the empty-audio retry limit. EngineHost generation requests accept
+Settings > Review > Empty audio recovery controls retries after empty synthesis.
+The default is 3 additional attempts; a value of 0 means unlimited retries until success or cancellation.
+This works with Whisper disabled; other errors stop generation.
+Transcript-review retries remain separate. EngineHost generation requests accept
 `generation_mode: "resume"` (default) or `"regenerate"`.
 
 ### Whisper Review And Quality Control

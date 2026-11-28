@@ -5,6 +5,7 @@ import base64
 import hashlib
 import math
 import mimetypes
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from app.core.storyboard_generation_errors import redact_generation_error
@@ -59,11 +60,28 @@ def prepare(settings):
 
 def reference_image(scene, frame_role):
     if frame_role == "end":
-        raise ValueError("This Wan integration supports a starting image only, not an ending frame.")
+        raise ValueError("Wan requires a starting image; an ending frame can be added separately with Wan 2.7 I2V.")
     path = single_video_reference(scene, frame_role)
     if path is None:
         raise ValueError("Wan requires one starting image. Select a scene frame or add one image reference.")
     return path
+
+
+def validate_image(path):
+    mime = mimetypes.guess_type(path.name)[0]
+    if mime not in {"image/png", "image/jpeg", "image/webp", "image/bmp"} or path.stat().st_size > 20 * 1024 * 1024:
+        raise ValueError("Use a PNG, JPEG, WebP or BMP image no larger than 20 MB.")
+    return mime
+
+
+def resolve_end_frame(settings, end_frame_path):
+    if settings.get("video_provider") != "dashscope" or configuration(settings)["model"] != "wan2.7-i2v":
+        raise ValueError("An additional ending frame is supported only by Alibaba Cloud Wan 2.7 I2V (wan2.7-i2v).")
+    path = Path(end_frame_path)
+    if not path.is_file():
+        raise ValueError(f"Ending frame image is missing: {end_frame_path}")
+    validate_image(path)
+    return path.resolve()
 
 
 def generation_seconds(scene, model=WAN_MODEL):
@@ -87,7 +105,7 @@ class DashScopeAdapter:
         return VideoStatus("pending", detail=state)
 
 
-def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, cancelled=None):
+def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, cancelled=None, end_frame_path=None):
     from app.core.video_storyboard_video_comfyui import VideoStoryboardVideoError
     from app.core.video_provider_protocol import VideoRequest
     from app.core.video_provider_jobs import run_job
@@ -96,9 +114,8 @@ def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, 
         config = configuration(settings)
         root = api_root(config)
         path = reference_image(scene, frame_role)
-        mime = mimetypes.guess_type(path.name)[0]
-        if mime not in {"image/png", "image/jpeg", "image/webp", "image/bmp"} or path.stat().st_size > 20 * 1024 * 1024:
-            raise ValueError("Use a PNG, JPEG, WebP or BMP image no larger than 20 MB.")
+        mime = validate_image(path)
+        end_path = resolve_end_frame(settings, end_frame_path) if end_frame_path is not None else None
         if not prompt.strip():
             raise ValueError("The video prompt is empty.")
         model = config["model"]
@@ -119,6 +136,11 @@ def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, 
             inputs["img_url"] = image_url
         else:
             inputs["media"] = [{"type": "first_frame", "url": image_url}]
+        if end_path is not None:
+            end_image = end_path.read_bytes()
+            identity["end_image"] = hashlib.sha256(end_image).hexdigest()
+            end_url = f"data:{mimetypes.guess_type(end_path.name)[0]};base64," + base64.b64encode(end_image).decode("ascii")
+            inputs["media"].append({"type": "last_frame", "url": end_url})
         request = VideoRequest("dashscope", model, root, "/services/aigc/video-generation/video-synthesis",
                                "/tasks/{id}", {"model": model, "input": inputs, "parameters": parameters},
                                headers={"X-DashScope-Async": "enable"}, identity=identity)

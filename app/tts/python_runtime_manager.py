@@ -272,6 +272,8 @@ class PythonRuntimeManager:
         cancel_token: threading.Event | None = None,
         cwd: Path | None = None,
         output_callback: ProcessOutputCallback | None = None,
+        environment: dict[str, str] | None = None,
+        check_activity: Callable[[], None] | None = None,
     ) -> str:
         if not self.is_installed():
             raise PythonRuntimeError(
@@ -283,6 +285,8 @@ class PythonRuntimeManager:
             cancel_token,
             cwd=cwd or self.python_dir,
             output_callback=output_callback,
+            environment=environment,
+            check_activity=check_activity,
         )
 
     def is_bundled(self) -> bool:
@@ -415,9 +419,11 @@ class PythonRuntimeManager:
         cancel_token: threading.Event | None,
         cwd: Path,
         output_callback: ProcessOutputCallback | None = None,
+        environment: dict[str, str] | None = None,
+        check_activity: Callable[[], None] | None = None,
     ) -> str:
         self._check_cancelled(cancel_token)
-        env = dict(os.environ)
+        env = dict(os.environ if environment is None else environment)
         env["PYTHONUTF8"] = "1"
         try:
             process = subprocess.Popen(
@@ -436,10 +442,16 @@ class PythonRuntimeManager:
             raise PythonRuntimeError(f"Could not start embedded Python: {exc}") from exc
         with self._lock:
             self._process = process
+
+        def check_process() -> None:
+            self._check_cancelled(cancel_token)
+            if check_activity is not None:
+                check_activity()
+
         try:
             stdout, stderr = communicate_with_live_output(
                 process,
-                lambda: self._check_cancelled(cancel_token),
+                check_process,
                 output_callback,
             )
         finally:

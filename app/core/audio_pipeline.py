@@ -203,6 +203,22 @@ class AudioPipeline:
         try:
             validation_started = time.perf_counter()
             self._validate_options(options)
+            if (self.audiobook_store is not None
+                    and options.project_audiobook_id is not None
+                    and options.generation_mode == "resume"):
+                source_status = self.audiobook_store.generation_source_status(
+                    options.project_audiobook_id, text,
+                )
+                if source_status in {"changed", "unknown"}:
+                    reason = (
+                        "The Stage 1 text has changed since generation started."
+                        if source_status == "changed" else
+                        "The original generation text cannot be verified for this older project."
+                    )
+                    raise AudioPipelineError(
+                        reason + " Continue generation is unavailable. Choose Regenerate all "
+                        "to generate Stage 2 again, or edit individual segments in Review."
+                    )
             validate_markup_inputs = str(options.voice_config.get("engine", "")).casefold() == "indextts"
             if not validate_markup_inputs:
                 self.tts_engine.validate(options.voice_config)

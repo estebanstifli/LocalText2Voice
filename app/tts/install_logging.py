@@ -167,24 +167,37 @@ def communicate_with_live_output(
     for thread in threads:
         thread.start()
 
-    completed_streams = 0
-    while completed_streams < len(threads):
-        check_cancelled()
-        try:
-            source, line = events.get(timeout=0.1)
-        except queue.Empty:
-            continue
-        if line is None:
-            completed_streams += 1
-            continue
-        if output_callback is not None:
+    try:
+        completed_streams = 0
+        while completed_streams < len(threads):
+            check_cancelled()
             try:
-                output_callback(source, line)
-            except Exception:
-                # Progress reporting must never break an installation process.
-                pass
-
-    for thread in threads:
-        thread.join(timeout=1)
-    process.wait()
+                source, line = events.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if line is None:
+                completed_streams += 1
+                continue
+            if output_callback is not None:
+                try:
+                    output_callback(source, line)
+                except Exception:
+                    # Progress reporting must never break an installation process.
+                    pass
+        process.wait()
+    except BaseException:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        raise
+    finally:
+        for thread in threads:
+            thread.join(timeout=1)
+        for stream in (process.stdout, process.stderr):
+            if stream is not None:
+                stream.close()
     return bytes(captured["stdout"]), bytes(captured["stderr"])

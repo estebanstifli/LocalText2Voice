@@ -206,6 +206,10 @@ def test_mcp_tools_execute_with_typed_arguments_and_inline_image(service):
         assert len(tools) == 57
         tool = next(t for t in tools if t.name == "sb_set_style")
         assert tool.inputSchema["properties"]["scene_ids"]
+        video = next(t for t in tools if t.name == "sb_generate_videos")
+        schema = video.inputSchema
+        assert "end_frame_paths" not in schema["required"]
+        assert {"additionalProperties": {"type": "string"}, "type": "object"} in schema["properties"]["end_frame_paths"]["anyOf"]
         content = await server.call_tool("sb_list_styles", {})
         assert content
         content = await server.call_tool("sb_create_project", {"title": "MCP typed"})
@@ -249,6 +253,65 @@ def test_provider_adapters_and_reference_jobs(service, monkeypatch):
     assert wait(service, p, mutate(service, p, "sb_edit_frames", scene_ids=["a"], instruction="Softer light"))["status"] == "complete"
     assert wait(service, p, mutate(service, p, "sb_generate_videos", scene_ids=["a"]))["status"] == "complete"
     assert calls == ["frame", "edit", "frame", "edit", "video"]
+
+
+@pytest.mark.parametrize("video_provider", ["dashscope", "ltx"])
+def test_video_end_frames_batch_idempotency_and_retry(service, tmp_path, monkeypatch, video_provider):
+    from app.core import video_storyboard_video_comfyui as provider
+    p = project(service)
+    settings = service.settings_manager.settings["video_storyboard"]
+    settings.update(video_provider=video_provider, dashscope_video={"model": "wan2.7-i2v"}, ltx_video={"model": "ltx-2-5-fast"})
+    initial, final = tmp_path / "initial.png", tmp_path / "final.png"
+    Image.new("RGB", (32, 32), "blue").save(initial)
+    Image.new("RGB", (32, 32), "red").save(final)
+    for index, scene_id in enumerate(["a", "b", "c"]):
+        mutate(service, p, "sb_create_scene", scene={"scene_id": scene_id, "start_seconds": index,
+               "duration_seconds": 1, "video_prompt": "Slow pan", "image_path": str(initial)})
+    monkeypatch.setattr(provider, "prepare_video_runtime", lambda *a, **k: {})
+    calls = []
+    def video(scene, plan, settings, target, **kwargs):
+        calls.append((scene["scene_id"], kwargs["end_frame_path"]))
+        assert scene["image_path"] == str(initial)
+        if scene["scene_id"] == "b" and len(calls) == 2:
+            raise ValueError("Simulated provider failure")
+        target.write_bytes(b"simulated video")
+        return {"video_path": str(target)}
+    monkeypatch.setattr(provider, "generate_storyboard_scene_video", video)
+    paths = {"a": str(final), "b": str(final)}
+    args = dict(scene_ids=["a", "b", "c"], assign=False, end_frame_paths=paths, idempotency_key="end-frames")
+    result = wait(service, p, mutate(service, p, "sb_generate_videos", **args))
+    assert result["status"] == "partial", result
+    assert result["arguments"]["end_frame_paths"] == paths
+    same = mutate(service, p, "sb_generate_videos", **args)
+    assert same["job_id"] == result["job_id"]
+    with pytest.raises(ValueError, match="different arguments"):
+        mutate(service, p, "sb_generate_videos", **{**args, "end_frame_paths": {"a": str(initial)}})
+    retry = wait(service, p, mutate(service, p, "sb_retry_job", job_id=result["job_id"]))
+    assert retry["status"] == "complete", retry
+    assert retry["arguments"]["end_frame_paths"] == {"b": str(final)}
+    assert calls == [("a", str(final)), ("b", str(final)), ("c", None), ("b", str(final))]
+
+
+@pytest.mark.parametrize("video_provider", ["dashscope", "ltx"])
+@pytest.mark.parametrize("invalid", ["scene", "missing", "model", "provider", "first_frame", "end_role"])
+def test_video_end_frames_rejected_before_queue(service, tmp_path, invalid, video_provider):
+    p = project(service)
+    settings = service.settings_manager.settings["video_storyboard"]
+    settings.update(video_provider=video_provider, dashscope_video={"model": "wan2.7-i2v"}, ltx_video={"model": "ltx-2-5-fast"})
+    frame = tmp_path / "frame.png"
+    Image.new("RGB", (32, 32)).save(frame)
+    mutate(service, p, "sb_create_scene", scene={"scene_id": "a", "start_seconds": 0, "duration_seconds": 1,
+           "image_path": "" if invalid == "first_frame" else str(frame),
+           "video_frame_role": "end" if invalid == "end_role" else "start"})
+    if invalid == "model":
+        settings["video_provider"] = "dashscope"
+        settings["dashscope_video"]["model"] = "wan2.6-i2v-flash"
+    elif invalid == "provider":
+        settings["video_provider"] = "litellm"
+    paths = {"other" if invalid == "scene" else "a": str(tmp_path / "missing.png") if invalid == "missing" else str(frame)}
+    with pytest.raises(ValueError):
+        mutate(service, p, "sb_generate_videos", scene_ids=["a"], end_frame_paths=paths)
+    assert service.sb_list_jobs(str(p["project_id"])) == []
 
 
 def test_subtitle_import_and_gui_cue_roundtrip(service):

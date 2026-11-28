@@ -241,14 +241,17 @@ def generate_storyboard_scene_video(
     frame_role: str = "start",
     status: StatusCallback | None = None,
     cancelled: CancelCallback | None = None,
+    end_frame_path: str | None = None,
 ) -> dict[str, Any]:
     from app.core.direct_video_models import PROVIDERS
+    if end_frame_path is not None and settings.get("video_provider") not in {"dashscope", "ltx"}:
+        raise VideoStoryboardVideoError("An additional ending frame is supported only by Alibaba Cloud Wan 2.7 I2V (wan2.7-i2v) or LTX.")
     if settings.get("video_provider") in PROVIDERS:
         from app.core.video_storyboard_video_direct import generate
-        return generate(scene, plan, settings, target, prompt=prompt, frame_role=frame_role, status=status, cancelled=cancelled)
+        return generate(scene, plan, settings, target, prompt=prompt, frame_role=frame_role, status=status, cancelled=cancelled, end_frame_path=end_frame_path)
     if settings.get("video_provider") == "dashscope":
         from app.core.video_storyboard_video_dashscope import generate
-        return generate(scene, plan, settings, target, prompt=prompt, frame_role=frame_role, status=status, cancelled=cancelled)
+        return generate(scene, plan, settings, target, prompt=prompt, frame_role=frame_role, status=status, cancelled=cancelled, end_frame_path=end_frame_path)
     if settings.get("video_provider") == "litellm":
         from app.core.video_storyboard_video_litellm import generate
         return generate(scene, plan, settings, target, prompt=prompt, frame_role=frame_role, status=status, cancelled=cancelled)

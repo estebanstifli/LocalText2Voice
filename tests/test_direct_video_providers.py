@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from copy import deepcopy
@@ -75,6 +76,7 @@ def test_real_provider_shapes_download_and_audio_fit(tmp_path, setup):
         assert calls[0].url.path == "/v2/image-to-video"
         assert calls[1].url.path == "/v2/image-to-video/job-1"
         assert payload["image_uri"].startswith("data:image/png;base64,")
+        assert "last_frame_uri" not in payload
         assert payload["resolution"] == "1280x720" and payload["fps"] == 24
         assert payload["generate_audio"] is False
     else:
@@ -214,6 +216,70 @@ def test_ltx_models_support_1080_and_audio(tmp_path, model):
     assert request.payload["resolution"] == "1920x1080"
     assert request.payload["duration"] == 10
     assert request.frame_size == (1920, 1080)
+
+
+@pytest.mark.parametrize("setup", ["ltx"], indirect=True)
+@pytest.mark.parametrize("model", list(MODELS["ltx"]))
+def test_ltx_first_and_last_frames_payload(tmp_path, setup, model):
+    _, settings, scene, calls, _, _ = setup
+    settings["ltx_video"]["model"] = model
+    scene["duration_seconds"] = 6
+    final = tmp_path / "final.jpg"
+    Image.new("RGB", (640, 360), "red").save(final)
+    result = run(tmp_path, setup, end_frame_path=str(final))
+    payload = json.loads(calls[0].content)
+    assert calls[0].url.path == "/v2/image-to-video"
+    assert payload["duration"] == result["video_duration_seconds"] == 6
+    assert payload["model"] == model
+    assert base64.b64decode(payload["image_uri"].split(",", 1)[1]) == Path(scene["image_path"]).read_bytes()
+    assert payload["last_frame_uri"].startswith("data:image/jpeg;base64,")
+    assert base64.b64decode(payload["last_frame_uri"].split(",", 1)[1]) == final.read_bytes()
+
+
+@pytest.mark.parametrize("setup", ["ltx"], indirect=True)
+def test_ltx_end_frame_recovery_tracks_both_images(tmp_path, setup):
+    _, _, scene, calls, state, _ = setup
+    final = tmp_path / "final.png"
+    Image.new("RGB", (640, 360), "red").save(final)
+    state["poll_status"] = 503
+    with pytest.raises(router.VideoStoryboardVideoError):
+        run(tmp_path, setup)
+    for _ in range(2):
+        with pytest.raises(router.VideoStoryboardVideoError):
+            run(tmp_path, setup, end_frame_path=str(final))
+    assert sum(call.method == "POST" for call in calls) == 2
+    Image.new("RGB", (640, 360), "green").save(final)
+    state["poll_status"] = 200
+    run(tmp_path, setup, end_frame_path=str(final))
+    assert sum(call.method == "POST" for call in calls) == 3
+
+
+@pytest.mark.parametrize("setup", ["ltx"], indirect=True)
+@pytest.mark.parametrize("invalid", ["missing", "directory", "format", "corrupt", "first_frame", "end_role"])
+def test_ltx_end_frame_rejects_invalid_request_before_submission(tmp_path, setup, invalid):
+    _, _, scene, calls, _, _ = setup
+    final = tmp_path / ("final.bmp" if invalid == "format" else "final.png")
+    if invalid == "directory":
+        final.mkdir()
+    elif invalid == "corrupt":
+        final.write_bytes(b"invalid image")
+    elif invalid != "missing":
+        Image.new("RGB", (640, 360)).save(final)
+    if invalid == "first_frame":
+        scene.pop("image_path")
+    with pytest.raises(router.VideoStoryboardVideoError):
+        run(tmp_path, setup, end_frame_path=str(final), frame_role="end" if invalid == "end_role" else "none" if invalid == "first_frame" else "start")
+    assert not calls
+
+
+@pytest.mark.parametrize("setup", ["ltx"], indirect=True)
+def test_ltx_two_frames_with_explicit_first_reference(tmp_path, setup):
+    _, _, scene, calls, _, _ = setup
+    path = scene.pop("image_path")
+    scene["generation_overrides"] = {"video_reference_images": [{"path": path}]}
+    run(tmp_path, setup, frame_role="none", end_frame_path=path)
+    payload = json.loads(calls[0].content)
+    assert payload["image_uri"] == payload["last_frame_uri"]
 
 
 def test_byteplus_audio_switch_and_minimax_native_audio():

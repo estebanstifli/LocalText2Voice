@@ -889,6 +889,7 @@ class LocalText2VoiceService:
         piper_path = resolve_executable(self.settings.get("piper_path", "engines/piper/piper.exe"))
         if not self.keep_engines_alive:
             engine = create_tts_engine(engine_id, piper_path)
+            engine.empty_audio_retries = self._settings_dict("review").get("empty_audio_retries", 3)
             engine.set_log_callback(log_callback)
             return engine
         cancelled_engine: BaseTTSEngine | None = None
@@ -910,6 +911,7 @@ class LocalText2VoiceService:
                 log_callback(f"Engine host loaded {engine_id} engine into memory.")
             else:
                 log_callback(f"Engine host reusing {engine_id} engine from memory.")
+            engine.empty_audio_retries = self._settings_dict("review").get("empty_audio_retries", 3)
             engine.set_log_callback(log_callback)
             return engine
 
@@ -982,6 +984,7 @@ class LocalText2VoiceService:
         background_path = self._resolve_music_path(request.get("background_music", ""))
         project_settings = copy.deepcopy(settings)
         project_settings.pop("hf_token", None)
+        project_settings.pop("qwen_downloads", None)
         project_settings["server_request"] = {
             key: value
             for key, value in request.items()

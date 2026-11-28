@@ -23,10 +23,12 @@ from app.utils.huggingface_auth import huggingface_runtime_environment
 from .install_logging import (
     ProcessOutputCallback,
     communicate_with_live_output,
-    detailed_pip_args,
     progress_output_callback,
     report_process_command,
-    run_python_with_live_output,
+)
+from .qwen_downloads import (
+    DownloadMonitor, DownloadStalled, download_environment, download_settings,
+    enabled, pip_source_args,
 )
 from .model_cache import (
     format_file_size,
@@ -46,6 +48,10 @@ class QwenError(RuntimeError):
 
 
 class QwenCancelled(QwenError):
+    pass
+
+
+class QwenDownloadError(QwenError):
     pass
 
 
@@ -117,13 +123,18 @@ import json
 import os
 import sys
 import time
+import threading
 import warnings
 from importlib.metadata import PackageNotFoundError, version as package_version
 from pathlib import Path
 
 
+EMIT_LOCK = threading.Lock()
+
+
 def emit(message: dict) -> None:
-    print(json.dumps(message, ensure_ascii=False), flush=True)
+    with EMIT_LOCK:
+        print(json.dumps(message, ensure_ascii=False), flush=True)
 
 
 def emit_timing(label: str, started_at: float, request_id: str | None = None) -> None:
@@ -157,6 +168,7 @@ def configure_environment(cache_dir: str, deps_dir: str) -> None:
     cache_path.mkdir(parents=True, exist_ok=True)
     os.environ["HF_HOME"] = str(cache_path)
     os.environ["HUGGINGFACE_HUB_CACHE"] = str(cache_path / "hub")
+    os.environ["HF_HUB_CACHE"] = str(cache_path / "hub")
     os.environ["TRANSFORMERS_CACHE"] = str(cache_path / "hub")
     os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -268,21 +280,88 @@ def resolve_model_source(model_repo: str, cache_dir: str, allow_download: bool) 
     from huggingface_hub import snapshot_download
 
     download_started = time.perf_counter()
-    snapshot_path = snapshot_download(
-        repo_id=model_repo,
-        cache_dir=str(Path(cache_dir) / "hub"),
-        local_files_only=not allow_download,
-    )
+    offline = any(os.environ.get(key, "").upper() in {"1", "TRUE", "YES", "ON"}
+                  for key in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"))
+    allow_download = allow_download and not offline
+    restore_progress = configure_download_progress() if allow_download else lambda: None
+    emit({"type": "download_start", "byte_events": allow_download})
+    try:
+        snapshot_path = snapshot_download(
+            repo_id=model_repo,
+            cache_dir=str(Path(cache_dir) / "hub"),
+            local_files_only=not allow_download,
+        )
+    except Exception as exc:
+        if not allow_download:
+            raise RuntimeError(
+                f"Qwen offline cache could not be opened at {Path(cache_dir) / 'hub'} "
+                f"for {model_repo}. Copy the complete Hub cache (blobs, refs and snapshots) "
+                "including speech_tokenizer files, then retry."
+            ) from exc
+        raise
+    finally:
+        restore_progress()
+        emit({"type": "download_end"})
     emit_timing("model snapshot", download_started)
     return str(Path(snapshot_path).resolve())
+
+
+def configure_download_progress():
+    """Forward HTTP and Xet byte callbacks from Hub 0.36.x, even without a TTY."""
+    from huggingface_hub import constants, file_download
+    from contextlib import contextmanager
+
+    original_context = file_download._get_progress_bar_context
+    original_chunk_size = constants.DOWNLOAD_CHUNK_SIZE
+    # Hub's default 10 MB chunks can hide minutes of valid traffic on slow links.
+    constants.DOWNLOAD_CHUNK_SIZE = 64 * 1024
+
+    class ByteProgress:
+        def __init__(self, progress):
+            self.progress = progress
+            self.pending = 0
+            self.last_emit = time.monotonic()
+
+        def __getattr__(self, name):
+            return getattr(self.progress, name)
+
+        def update(self, amount=1):
+            result = self.progress.update(amount)
+            self.pending += max(0, amount)
+            if time.monotonic() - self.last_emit >= 0.5:
+                self.flush()
+            return result
+
+        def flush(self):
+            if self.pending:
+                emit({"type": "download_progress", "bytes": self.pending})
+                self.pending = 0
+                self.last_emit = time.monotonic()
+
+    @contextmanager
+    def progress_context(**kwargs):
+        with original_context(**kwargs) as progress:
+            if isinstance(progress, ByteProgress):
+                yield progress
+                return
+            wrapper = ByteProgress(progress)
+            try:
+                yield wrapper
+            finally:
+                wrapper.flush()
+
+    file_download._get_progress_bar_context = progress_context
+
+    def restore():
+        file_download._get_progress_bar_context = original_context
+        constants.DOWNLOAD_CHUNK_SIZE = original_chunk_size
+    return restore
 
 
 def configure_model_network_access(allow_download: bool) -> None:
     """Keep synthesis workers strictly local once a model is installed."""
     offline_variables = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
     if allow_download:
-        for variable in offline_variables:
-            os.environ.pop(variable, None)
         return
     for variable in offline_variables:
         os.environ[variable] = "1"
@@ -703,6 +782,7 @@ class QwenManager:
         "faster-qwen3-tts==0.3.0",
         "qwen-tts==0.1.1",
         "transformers==4.57.3",
+        "huggingface-hub==0.36.1",
         "accelerate==1.12.0",
         "librosa",
         "soundfile",
@@ -717,6 +797,7 @@ class QwenManager:
         python_runtime: PythonRuntimeManager | None = None,
         dependencies_root: Path | None = None,
         timeout_seconds: int = 60,
+        config_path: Path | None = None,
     ) -> None:
         self.install_dir = install_dir or models_root() / "qwen"
         self.cache_dir = self.install_dir / "hf-cache"
@@ -727,6 +808,7 @@ class QwenManager:
             else engine_dependencies_root()
         )
         self.timeout_seconds = timeout_seconds
+        self.config_path = config_path
         self._cancel_requested = threading.Event()
         self._process: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
@@ -864,6 +946,8 @@ class QwenManager:
                         progress, 80, "Qwen model"
                     ),
                 )
+            except QwenDownloadError:
+                raise
             except QwenError as exc:
                 if device == "cpu":
                     raise
@@ -940,10 +1024,12 @@ class QwenManager:
 
     def runtime_environment(self) -> dict[str, str]:
         env = huggingface_runtime_environment(gpu_runtime_environment())
+        env = download_environment(env, download_settings(self.config_path))
         env["PYTHONUTF8"] = "1"
         env["PYTHONPATH"] = str(self.dependency_dir)
         env["HF_HOME"] = str(self.cache_dir)
         env["HUGGINGFACE_HUB_CACHE"] = str(self.cache_dir / "hub")
+        env["HF_HUB_CACHE"] = str(self.cache_dir / "hub")
         env["TRANSFORMERS_CACHE"] = str(self.cache_dir / "hub")
         dll_paths = [
             self.dependency_dir,
@@ -1025,6 +1111,11 @@ class QwenManager:
         cancel_token: threading.Event | None,
     ) -> None:
         if not self.python_runtime.is_installed():
+            if enabled(self.runtime_environment().get("PIP_NO_INDEX")):
+                raise PythonRuntimeError(
+                    "Offline Qwen installation requires the embedded Python runtime first. "
+                    "Use the full application distribution with Python already installed."
+                )
             self.python_runtime.install(
                 lambda current, total, message: progress(
                     int((current / total) * 25) if total else 0,
@@ -1313,10 +1404,7 @@ class QwenManager:
                     "--target",
                     str(staging_dependency_dir),
                     "--no-warn-script-location",
-                    "--index-url",
-                    profile.torch_index_url,
-                    "--extra-index-url",
-                    "https://pypi.org/simple",
+                    *pip_source_args(self.runtime_environment(), profile.torch_index_url),
                     *torch_requirements,
                     self.QWEN_PACKAGE,
                     *self.SUPPORT_REQUIREMENTS[1:],
@@ -1409,7 +1497,16 @@ class QwenManager:
         progress: QwenProgress | None = None,
         current: int = 0,
     ) -> str:
-        args = detailed_pip_args(args)
+        # Raw progress is emitted even when pip is connected to a pipe (no TTY).
+        args = [args[0], "--verbose", "--progress-bar", "raw", *args[1:]]
+        settings = download_settings(self.config_path)
+        env = download_environment(dict(os.environ), settings)
+        # pip splits PIP_FIND_LINKS on spaces. A single saved wheel directory
+        # must be a distinct argument, including when its path contains spaces.
+        wheel_dir = settings.get("pip_find_links")
+        if isinstance(wheel_dir, str) and wheel_dir.strip():
+            args.extend(["--find-links", wheel_dir.strip()])
+            env.pop("PIP_FIND_LINKS", None)
         output_callback = (
             progress_output_callback(progress, current, "pip")
             if progress is not None
@@ -1417,12 +1514,15 @@ class QwenManager:
         )
         if progress is not None:
             report_process_command(progress, current, "pip", ["pip", *args])
-        return run_python_with_live_output(
-            self.python_runtime,
-            ["-m", "pip", *args],
-            cancel_token,
-            output_callback,
-        )
+        monitor = DownloadMonitor(settings.get("stall_timeout_seconds", 60), output=output_callback)
+        try:
+            return self.python_runtime.run_python(
+                ["-m", "pip", *args], cancel_token,
+                environment=env, output_callback=monitor.on_output,
+                check_activity=None if enabled(env.get("PIP_NO_INDEX")) else monitor.check,
+            )
+        except DownloadStalled as exc:
+            raise QwenDownloadError(str(exc)) from exc
 
     def _validate_runtime(
         self,
@@ -1535,12 +1635,23 @@ class QwenManager:
             raise QwenError(f"Could not start Qwen TTS: {exc}") from exc
         with self._lock:
             self._process = process
+        monitor = DownloadMonitor(
+            download_settings(self.config_path).get("stall_timeout_seconds", 60),
+            cache_dir=self.cache_dir / "hub", output=output_callback,
+        )
+
+        def check_process() -> None:
+            self._check_cancelled(cancel_token)
+            monitor.check()
+
         try:
             stdout, stderr = communicate_with_live_output(
                 process,
-                lambda: self._check_cancelled(cancel_token),
-                output_callback,
+                check_process,
+                monitor.on_output,
             )
+        except DownloadStalled as exc:
+            raise QwenDownloadError(str(exc)) from exc
         finally:
             with self._lock:
                 if self._process is process:

@@ -1,6 +1,6 @@
 # Direct video providers in Video Storyboard
 
-Implemented 2026-09-21. No paid generation was used during validation. Credentials and model access must be enabled in the provider account before live use.
+Implemented 2026-09-21; LTX first/last-frame support added and verified live on 2026-11-24. Credentials and model access must be enabled in the provider account before live use.
 
 ## Settings and models
 
@@ -18,8 +18,8 @@ Video durations are rounded up to the next supported duration, capped at the mod
 
 ### Reference modes
 
-- Alibaba: unchanged, one starting image. None plus one image also uses it as the first frame.
-- LTX: Start uses the scene frame; None plus one image animates that image; None without references selects text-to-video. End-only and multiple references are rejected before submitting a job.
+- Alibaba: one starting image. None plus one image also uses it as the first frame. Wan 2.7 I2V optionally accepts a separate final image through MCP `sb_generate_videos.end_frame_paths`.
+- LTX: Start uses the scene frame; None plus one image animates that image; None without references selects text-to-video. MCP `sb_generate_videos.end_frame_paths` optionally supplies a separate final image for LTX 2.3 Fast and 2.5 Fast. The adapter sends `image_uri` and `last_frame_uri` together to `/v2/image-to-video`; a first frame is required. End-only and multiple untyped references remain unsupported. See the [MCP example](MCP_STORYBOARD.md#providers-assets-and-execution).
 - MiniMax: Start/end use a single scene frame in the corresponding role; None accepts up to 9 reference images or text only.
 - Seedance: Start uses one scene frame; None accepts up to 30 reference images or text only. End-only is not offered by this integration.
 
@@ -61,7 +61,9 @@ Jobs are stored in `<provider>_jobs` beside generated candidates. Records contai
 
 ## Validation
 
-HTTP-mocked tests cover provider payloads, status parsing, audio/resolution/duration behavior, download authentication boundaries, terminal failures, ambiguous submissions, cancellation, recovery, missing tasks, settings/profile persistence, dialog reference modes and batch wiring. Real FFmpeg checks cover 768P → 720P and duration fitting, both with audio and with silent input. Live paid provider generation remains untested.
+HTTP-mocked tests cover provider payloads, status parsing, audio/resolution/duration behavior, download authentication boundaries, terminal failures, ambiguous submissions, cancellation, recovery, missing tasks, settings/profile persistence, dialog reference modes and batch wiring. First/last-frame tests also cover per-scene MCP selection, partial retries, invalid references, and recovery fingerprints when the final image changes. Real FFmpeg checks cover 768P → 720P and duration fitting, both with audio and with silent input.
+
+A live MCP first/last-frame call was verified on 2026-11-24 using `ltx-2-5-fast`, two generated PNG images, `duration=6`, `resolution=1280x720`, `fps=24`, and `generate_audio=false`. The job completed and assigned the clip to its scene. The fitted H.264 MP4 decoded successfully at exactly 6 seconds, 1280×720 and 24 fps; sampled frames showed the intended closed-to-open transition. Other providers and LTX 2.3 remain covered by simulated requests rather than this live check.
 
 ## Official API references
 

@@ -13,11 +13,13 @@ ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8-sig"))
 NEW_KEYS = {
     key for key in ENGLISH
     if key.startswith(("indextts_", "h3_", "markup_emotion_", "runpod_metrics_",
-                       "audiocpp_", "higgs_", "fish_", "breeze_", "voxcpm_", "segment_", "voice_conflict_"))
+                       "audiocpp_", "higgs_", "fish_", "breeze_", "voxcpm_", "segment_", "voice_conflict_",
+                       "review_empty_audio", "qwen_download_", "qwen_pip_", "qwen_torch_", "qwen_hf_", "qwen_wheel_", "qwen_offline", "qwen_xet_", "qwen_stall_", "qwen_cache_"))
 } | {"runpod_export_metrics", "runpod_job_timing", "generation_stage_time_status",
      "project_rename_busy", "project_folder_renamed", "output_relative",
      "output_absolute", "output_folder_mode", "output_folder_help", "markup_vocal_help",
      "generation_existing_audio", "generation_existing_audio_message",
+     "generation_source_changed", "generation_source_unknown",
      "generation_continue", "generation_regenerate_all", "hf_token_label", "hf_token_help"}
 
 
@@ -28,10 +30,11 @@ def test_release_strings_present_and_placeholders_match(path):
     for key in NEW_KEYS:
         text = messages[key]
         assert text.strip() and "\ufffd" not in text, (path.name, key)
-        if path.stem != "en" and key in {
+        if path.stem != "en" and (key.startswith(("review_empty_audio", "qwen_download_", "qwen_pip_", "qwen_torch_", "qwen_hf_", "qwen_wheel_", "qwen_offline", "qwen_xet_", "qwen_stall_", "qwen_cache_")) or key in {
             "generation_existing_audio", "generation_existing_audio_message",
+            "generation_source_changed", "generation_source_unknown",
             "generation_continue", "generation_regenerate_all", "hf_token_label", "hf_token_help",
-        }:
+        }):
             assert text != ENGLISH[key], (path.name, key, "Untranslated release string")
         fields = lambda value: {
             field for _, field, _, _ in Formatter().parse(value) if field is not None
@@ -48,7 +51,7 @@ def test_example_chunk_limits_match_application_defaults():
     assert example["output_dir_mode"] == DEFAULT_SETTINGS["output_dir_mode"] == "relative"
 
 
-@pytest.mark.parametrize("relative", ["app/ui/audiocpp_settings.py", "app/ui/segment_detail_dialog.py", "app/ui/breeze_voice_design_dialog.py", "app/ui/voxcpm_voice_design_dialog.py"])
+@pytest.mark.parametrize("relative", ["app/ui/audiocpp_settings.py", "app/ui/segment_detail_dialog.py", "app/ui/breeze_voice_design_dialog.py", "app/ui/voxcpm_voice_design_dialog.py", "app/ui/qwen_download_settings.py"])
 def test_new_panels_do_not_rely_on_missing_literal_translation_keys(relative):
     tree = ast.parse((LOCALES.parent / relative).read_text(encoding="utf-8"))
     for node in ast.walk(tree):

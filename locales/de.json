@@ -1,4 +1,6 @@
 {
+  "generation_source_unknown": "Der ursprüngliche Generierungstext dieses älteren Projekts kann nicht überprüft werden. Die Generierung kann daher nicht fortgesetzt werden.\n\nWähle Alles neu generieren, um Schritt 2 erneut zu erzeugen, oder brich ab und arbeite mit den vorhandenen Segmenten in Review.",
+  "generation_source_changed": "Der Text aus Schritt 1 wurde seit Beginn der Generierung geändert. Die Generierung kann nicht fortgesetzt werden.\n\nWähle Alles neu generieren, um Schritt 2 mit dem aktuellen Text neu zu erzeugen, oder brich ab und bearbeite einzelne Segmente in Review. Änderungen aus Review werden beim erneuten Generieren aus Schritt 1 nicht übernommen.",
   "model": "Modell",
   "compute_device": "Backend",
   "reference_text": "Referenztranskription",
@@ -2205,9 +2207,24 @@
   "segment_engine_missing_transcript": "Geben Sie das genaue Transkript des Referenzaudios ein.",
   "segment_engine_invalid_wav": "Diese Engine benötigt eine nicht leere, unkomprimierte PCM-WAV-Referenz.",
   "generation_existing_audio": "Dieses Projekt enthält bereits Audio",
-  "generation_existing_audio_message": "Generierung fortsetzen verwendet gültige Segmente wieder, deren Text, Stimme und Einstellungen weiterhin übereinstimmen, und erzeugt ausstehende, fehlgeschlagene oder geänderte Segmente. Wenn alles übereinstimmt, ist das Audio bereits fertig und nur der Export wird neu erstellt.\n\nAlles neu generieren erzeugt jedes Segment erneut. Das bisherige Audio bleibt erhalten, bis der Ersatz erfolgreich erstellt wurde.",
+  "generation_existing_audio_message": "Die Generierung kann nur fortgesetzt werden, wenn der Text aus Schritt 1 unverändert ist. Gültige Segmente mit passender Stimme und passenden Einstellungen werden wiederverwendet; fehlende, fehlerhafte oder veraltete Audiodaten werden neu erzeugt. Wenn alles übereinstimmt, wird nur der Export neu erstellt.\n\nAlles neu generieren erzeugt sämtliche Segmente aus Schritt 1 erneut und ersetzt Änderungen aus Review. Vorhandenes Audio bleibt erhalten, bis der Ersatz erfolgreich erzeugt wurde.",
   "generation_continue": "Generierung fortsetzen",
   "generation_regenerate_all": "Alles neu generieren",
   "hf_token_label": "Zugriffstoken (optional)",
-  "hf_token_help": "Verwenden Sie ein Lesetoken für Modelldownloads von Hugging Face. Es wird lokal in config.json gespeichert und gilt für neue Downloadprozesse. Leer lassen, um HF_TOKEN oder eine vorhandene Hugging-Face-Anmeldung im Cache-Ordner der Engine zu verwenden."
+  "hf_token_help": "Verwenden Sie ein Lesetoken für Modelldownloads von Hugging Face. Es wird lokal in config.json gespeichert und gilt für neue Downloadprozesse. Leer lassen, um HF_TOKEN oder eine vorhandene Hugging-Face-Anmeldung im Cache-Ordner der Engine zu verwenden.",
+  "review_empty_audio_title": "Wiederherstellung bei leerem Audio",
+  "review_empty_audio_retries": "Wiederholungen (0 = unbegrenzt)",
+  "review_empty_audio_help": "Wiederholungen nach einer leeren Sprachausgabe, unabhängig von Whisper. Standard: 3 zusätzliche Versuche. Bei 0 wird bis zum Erfolg oder Abbruch unbegrenzt wiederholt. Andere Fehler stoppen die Generierung.",
+  "qwen_download_settings": "Qwen-Downloadeinstellungen",
+  "qwen_download_help": "Leere Felder verwenden Umgebungsvariablen oder die Standardquelle. Der Offline-Modus benötigt Python, alle Wheel-Pakete und den vollständigen Modellcache. Ein Spiegelserver kann auf ein gesperrtes CDN umleiten.",
+  "qwen_pip_index": "Python-Paketindex",
+  "qwen_torch_index": "PyTorch-Index (optional)",
+  "qwen_hf_endpoint": "Hugging-Face-Endpunkt",
+  "qwen_wheel_directory": "Verzeichnis für Offline-Wheels",
+  "qwen_offline": "Offline-Installation (keine Downloads)",
+  "qwen_xet_auto": "Automatisch (bei Spiegelservern deaktivieren)",
+  "qwen_xet_disable": "Xet deaktivieren",
+  "qwen_xet_allow": "Xet zulassen",
+  "qwen_stall_timeout": "Zeitlimit ohne Downloadfortschritt (Sekunden)",
+  "qwen_cache_directory": "Offline-Modellcache: {path}"
 }

@@ -45,7 +45,9 @@ class BaseTTSEngine(ABC):
 
             token = _active_synthesis.set((*_active_synthesis.get(), id(self)))
             try:
-                for attempt in range(3):
+                limit = getattr(self, "empty_audio_retries", 3)
+                attempt = 0
+                while True:
                     check_cancelled()
                     try:
                         with atomic_wav_output(Path(output_wav), check_cancelled) as candidate:
@@ -53,13 +55,14 @@ class BaseTTSEngine(ABC):
                         return Path(output_wav)
                     except EmptyWavError as exc:
                         check_cancelled()
-                        if attempt == 2:
+                        if limit and attempt >= limit:
                             raise TTSEngineError(
-                                f"{type(self).__name__} returned empty WAV audio after 3 attempts "
-                                "(2 retries). The segment was not rendered. "
+                                f"{type(self).__name__} returned empty WAV audio after {attempt + 1} attempts "
+                                f"({limit} retries). The segment was not rendered. "
                                 "These are synthesis retries, independent of transcript-review retries."
                             ) from exc
-                        message = f"{type(self).__name__}: empty WAV; synthesis retry {attempt + 1}/2."
+                        attempt += 1
+                        message = f"{type(self).__name__}: empty WAV; synthesis retry {attempt}/{limit or 'unlimited'}."
                         logging.getLogger(__name__).warning(message)
                         callback = getattr(self, "_log_callback", None) or getattr(self, "log_callback", None)
                         if callable(callback):

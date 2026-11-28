@@ -103,6 +103,15 @@
     "exaggeration": 0.5,
     "cfg_weight": 0.5
   },
+  "qwen_downloads": {
+    "pip_index_url": "",
+    "torch_index_url": "",
+    "pip_find_links": "",
+    "hf_endpoint": "",
+    "offline": false,
+    "disable_xet": "auto",
+    "stall_timeout_seconds": 60
+  },
   "qwen": {
     "model": "custom_voice_0_6b",
     "language": "Spanish",
@@ -146,6 +155,7 @@
     "beam_size": 1,
     "approve_threshold": 92.0,
     "max_retries": 0,
+    "empty_audio_retries": 3,
     "preload_model": false,
     "tail_analysis_enabled": false,
     "tail_autocut_enabled": false,

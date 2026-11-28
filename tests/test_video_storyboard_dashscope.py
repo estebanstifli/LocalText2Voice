@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from pathlib import Path
@@ -70,6 +71,86 @@ def test_failed_poll_resumes_same_job(tmp_path, setup):
     replies.clear()
     run(tmp_path, setup)
     assert sum(r.method == "POST" for r in calls) == 1
+
+
+def test_wan27_first_and_last_frames_payload(tmp_path, setup):
+    settings, scene, calls, _ = setup
+    settings["dashscope_video"]["model"] = "wan2.7-i2v"
+    final = tmp_path / "final.jpg"
+    Image.new("RGB", (256, 256), "red").save(final)
+    run(tmp_path, setup, end_frame_path=str(final))
+    payload = json.loads(calls[0].content)
+    media = payload["input"]["media"]
+    assert [item["type"] for item in media] == ["first_frame", "last_frame"]
+    assert base64.b64decode(media[0]["url"].split(",", 1)[1]) == Path(scene["image_path"]).read_bytes()
+    assert media[1]["url"].startswith("data:image/jpeg;base64,")
+    assert base64.b64decode(media[1]["url"].split(",", 1)[1]) == final.read_bytes()
+    assert "audio" not in payload["parameters"]
+    assert "img_url" not in payload["input"]
+
+
+def test_wan27_end_frame_recovery_tracks_image_content(tmp_path, setup):
+    settings, _, calls, replies = setup
+    settings["dashscope_video"]["model"] = "wan2.7-i2v"
+    final = tmp_path / "final.png"
+    Image.new("RGB", (256, 256), "red").save(final)
+    replies.update(poll_status=503, poll={"code": "Unavailable"})
+    # A first-frame-only job must not be reused for a first+last-frame request.
+    with pytest.raises(router.VideoStoryboardVideoError):
+        run(tmp_path, setup)
+    for _ in range(2):
+        with pytest.raises(router.VideoStoryboardVideoError):
+            run(tmp_path, setup, end_frame_path=str(final))
+    assert sum(r.method == "POST" for r in calls) == 2
+    # Replacing an image at the same path changes the recovery fingerprint.
+    Image.new("RGB", (256, 256), "blue").save(final)
+    replies.clear()
+    run(tmp_path, setup, end_frame_path=str(final))
+    assert sum(r.method == "POST" for r in calls) == 3
+
+
+@pytest.mark.parametrize("model", [model for model in wan.WAN_MODELS if model != "wan2.7-i2v"])
+def test_end_frame_rejects_unsupported_wan_model(tmp_path, setup, model):
+    settings, scene, calls, _ = setup
+    settings["dashscope_video"]["model"] = model
+    with pytest.raises(router.VideoStoryboardVideoError, match="Wan 2.7 I2V"):
+        run(tmp_path, setup, end_frame_path=scene["image_path"])
+    assert not calls
+
+
+@pytest.mark.parametrize("provider", ["litellm", "runpod", "comfyui", "minimax", "disabled"])
+def test_end_frame_rejects_other_providers(tmp_path, setup, provider):
+    settings, scene, calls, _ = setup
+    settings["video_provider"] = provider
+    with pytest.raises(router.VideoStoryboardVideoError, match="Wan 2.7 I2V"):
+        run(tmp_path, setup, end_frame_path=scene["image_path"])
+    assert not calls
+
+
+@pytest.mark.parametrize("invalid", ["missing", "directory", "format", "oversized"])
+def test_end_frame_validation_before_submission(tmp_path, setup, invalid):
+    settings, _, calls, _ = setup
+    settings["dashscope_video"]["model"] = "wan2.7-i2v"
+    final = tmp_path / ("final.gif" if invalid == "format" else "final.png")
+    if invalid == "directory":
+        final.mkdir()
+    elif invalid == "format":
+        Image.new("RGB", (32, 32)).save(final)
+    elif invalid == "oversized":
+        with final.open("wb") as stream:
+            stream.truncate(20 * 1024 * 1024 + 1)
+    with pytest.raises(router.VideoStoryboardVideoError, match="missing|PNG, JPEG"):
+        run(tmp_path, setup, end_frame_path=str(final))
+    assert not calls
+
+
+def test_wan27_final_frame_still_requires_a_first_frame(tmp_path, setup):
+    settings, scene, calls, _ = setup
+    settings["dashscope_video"]["model"] = "wan2.7-i2v"
+    final = scene.pop("image_path")
+    with pytest.raises(router.VideoStoryboardVideoError, match="source frame"):
+        run(tmp_path, setup, end_frame_path=final)
+    assert not calls
 
 
 def test_shared_runner_resumes_legacy_wan_recovery_record(tmp_path, setup):
@@ -237,6 +318,7 @@ def test_new_models_use_media_api(tmp_path, setup, monkeypatch, model, maximum):
     assert payload["parameters"]["duration"] == maximum
     assert "shot_type" not in payload["parameters"]
     assert "img_url" not in payload["input"]
+    assert len(payload["input"]["media"]) == 1
     assert payload["input"]["media"][0]["type"] == "first_frame"
     assert payload["input"]["media"][0]["url"].startswith("data:image/png;base64,")
     if model == "wan2.7-i2v":

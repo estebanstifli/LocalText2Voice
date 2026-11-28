@@ -43,7 +43,7 @@ class Probe(BaseTTSEngine):
 
 
 @pytest.mark.parametrize("empty", [0, "zero_bytes", EmptyWavError("empty")])
-@pytest.mark.parametrize("failures", [0, 1, 2, 3])
+@pytest.mark.parametrize("failures", [0, 1, 2, 3, 4])
 def test_bounded_retries_preserve_old_audio(tmp_path, empty, failures):
     target = tmp_path / "segment.wav"
     write_wav(target, 10)
@@ -52,8 +52,8 @@ def test_bounded_retries_preserve_old_audio(tmp_path, empty, failures):
     config = {"verification": {"max_retries": 0}}
     logs = []
     engine.set_log_callback(logs.append)
-    if failures == 3:
-        with pytest.raises(TTSEngineError, match="3 attempts.*2 retries"):
+    if failures == 4:
+        with pytest.raises(TTSEngineError, match="4 attempts.*3 retries"):
             engine.synthesize_to_wav("What?", target, config)
         assert target.read_bytes() == original
     else:
@@ -61,8 +61,8 @@ def test_bounded_retries_preserve_old_audio(tmp_path, empty, failures):
         validate_wav(target)  # Even one silent sample is valid audio.
         with wave.open(str(target)) as audio:
             assert audio.getnframes() == 1
-    assert len(engine.calls) == min(failures + 1, 3)
-    assert len(logs) == min(failures, 2)
+    assert len(engine.calls) == min(failures + 1, 4)
+    assert len(logs) == min(failures, 3)
     assert all(text == "What?" and cfg is config for text, _, cfg in engine.calls)
     assert len({path for _, path, _ in engine.calls}) == len(engine.calls)
     assert list(tmp_path.iterdir()) == [target]
@@ -84,7 +84,7 @@ def test_delegating_override_has_one_retry_budget(tmp_path):
     engine = Derived([0] * 10)
     with pytest.raises(TTSEngineError):
         engine.synthesize_to_wav("Hello", tmp_path / "test.wav", {})
-    assert len(engine.calls) == 3
+    assert len(engine.calls) == 4
 
 
 def test_parallel_calls_each_validate_and_retry(tmp_path):
@@ -176,8 +176,8 @@ def test_real_worker_engines_retry_header_only_result(tmp_path, monkeypatch, kin
         engine.synthesize_to_wav("What?", target, {})
         validate_wav(target)
     else:
-        with pytest.raises(TTSEngineError, match="3 attempts"):
+        with pytest.raises(TTSEngineError, match="4 attempts"):
             engine.synthesize_to_wav("What?", target, {})
         assert not target.exists()
-    assert len(calls) == 3
-    assert len({request["id"] for request in calls}) == 3
+    assert len(calls) == (3 if recover else 4)
+    assert len({request["id"] for request in calls}) == len(calls)

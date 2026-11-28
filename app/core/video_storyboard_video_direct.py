@@ -10,7 +10,7 @@ from app.core.storyboard_generation_errors import redact_generation_error
 ADAPTERS = {"ltx": LtxAdapter(), "minimax": MiniMaxAdapter(), "byteplus": BytePlusAdapter()}
 
 
-def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, cancelled=None):
+def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, cancelled=None, end_frame_path=None):
     from app.core.video_storyboard_video_comfyui import VideoStoryboardVideoError
     try:
         prepare(settings)
@@ -21,7 +21,12 @@ def generate(scene, plan, settings, target, *, prompt, frame_role, status=None, 
         provider = settings["video_provider"]
         config = configuration(settings)
         adapter = ADAPTERS[provider]
-        request = adapter.build(scene, config, prompt.strip(), frame_role)
+        if end_frame_path is not None:
+            if provider != "ltx":
+                raise ValueError("An additional ending frame is supported only by LTX among these direct video providers.")
+            request = adapter.build(scene, config, prompt.strip(), frame_role, end_frame_path=end_frame_path)
+        else:
+            request = adapter.build(scene, config, prompt.strip(), frame_role)
         if len(json.dumps(request.payload).encode()) > 64 * 1024 * 1024:
             raise ValueError("The video request exceeds 64 MB. Reduce reference image sizes.")
         return run_job(request, adapter, config, scene, settings, target, prompt=prompt.strip(),

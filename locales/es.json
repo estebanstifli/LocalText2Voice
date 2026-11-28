@@ -1,6 +1,8 @@
 {
+  "generation_source_unknown": "No se puede comprobar el texto original usado para generar este proyecto antiguo. Por eso no está disponible Continuar generación.\n\nElige Regenerar todo para generar de nuevo la etapa 2, o cancela y trabaja con los segmentos existentes en Review.",
+  "generation_source_changed": "El texto de la etapa 1 se ha modificado desde que comenzó la generación. No se puede continuar la generación.\n\nElige Regenerar todo para generar de nuevo la etapa 2 con el texto actual, o cancela y modifica los segmentos individuales en Review. Las correcciones de Review no se conservan al regenerar desde la etapa 1.",
   "generation_existing_audio": "Este proyecto ya tiene audio",
-  "generation_existing_audio_message": "Continuar generación reutiliza los fragmentos válidos cuyo texto, voz y ajustes siguen coincidiendo, y genera los pendientes, fallidos o modificados. Si todo coincide, el audio ya está generado y solo se reconstruye la exportación.\n\nRegenerar todo vuelve a generar cada fragmento. El audio anterior se conserva hasta que su sustituto se genere correctamente.",
+  "generation_existing_audio_message": "Continuar generación solo está disponible si el texto de la etapa 1 no ha cambiado. Reutiliza los segmentos válidos cuya voz y ajustes coinciden y genera el audio pendiente, fallido o desactualizado. Si todo coincide, solo reconstruye la exportación.\n\nRegenerar todo vuelve a generar todos los segmentos desde la etapa 1 y sustituye las correcciones hechas en Review. El audio anterior se conserva hasta que su sustitución se genere correctamente.",
   "generation_continue": "Continuar generación",
   "generation_regenerate_all": "Regenerar todo",
   "hf_token_label": "Token de acceso (opcional)",
@@ -2209,5 +2211,20 @@
   "voice_conflict_overwrite": "Ya existe una voz llamada \"{name}\".\n¿Quieres reemplazarla con esta muestra? Elige No para usar otro nombre.",
   "voice_conflict_rename": "El nombre \"{name}\" ya está en uso. Elige otro nombre para evitar ambigüedades.",
   "voice_conflict_save": "Guardar voz",
-  "voice_conflict_name": "Nuevo nombre de voz:"
+  "voice_conflict_name": "Nuevo nombre de voz:",
+  "review_empty_audio_title": "Recuperación de audio vacío",
+  "review_empty_audio_retries": "Reintentos (0 = sin límite)",
+  "review_empty_audio_help": "Reintentos tras una síntesis vacía, independientes de Whisper. Por defecto: 3 intentos adicionales. El valor 0 reintenta hasta generar audio o cancelar. Los demás errores detienen la generación.",
+  "qwen_download_settings": "Ajustes de descarga de Qwen",
+  "qwen_download_help": "Los campos vacíos usan las variables de entorno o la fuente predeterminada. El modo sin conexión requiere Python, todos los paquetes wheel y la caché completa del modelo. Un espejo puede redirigir a una CDN bloqueada.",
+  "qwen_pip_index": "Índice de paquetes Python",
+  "qwen_torch_index": "Índice de PyTorch (opcional)",
+  "qwen_hf_endpoint": "Servidor de Hugging Face",
+  "qwen_wheel_directory": "Carpeta de paquetes wheel",
+  "qwen_offline": "Instalación sin conexión (sin descargas)",
+  "qwen_xet_auto": "Automático (desactivar con espejos)",
+  "qwen_xet_disable": "Desactivar Xet",
+  "qwen_xet_allow": "Permitir Xet",
+  "qwen_stall_timeout": "Tiempo sin progreso antes de cancelar (segundos)",
+  "qwen_cache_directory": "Caché del modelo sin conexión: {path}"
 }

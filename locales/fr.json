@@ -1,4 +1,6 @@
 {
+  "generation_source_unknown": "Le texte utilisé pour la génération de cet ancien projet ne peut pas être vérifié. Continuer la génération est donc indisponible.\n\nChoisissez Tout régénérer pour recréer l’étape 2, ou annulez et travaillez sur les segments existants dans Review.",
+  "generation_source_changed": "Le texte de l’étape 1 a été modifié depuis le début de la génération. Continuer la génération est indisponible.\n\nChoisissez Tout régénérer pour recréer l’étape 2 avec le texte actuel, ou annulez et modifiez les segments individuellement dans Review. Les modifications de Review ne sont pas conservées lors d’une régénération depuis l’étape 1.",
   "model": "Modèle",
   "compute_device": "Backend",
   "reference_text": "Transcription de référence",
@@ -2205,9 +2207,24 @@
   "segment_engine_missing_transcript": "Saisissez la transcription exacte de l’audio de référence.",
   "segment_engine_invalid_wav": "Ce moteur exige une référence WAV PCM non compressée et non vide.",
   "generation_existing_audio": "Ce projet contient déjà de l’audio",
-  "generation_existing_audio_message": "Continuer la génération réutilise les segments valides dont le texte, la voix et les paramètres correspondent toujours, et génère les segments en attente, échoués ou modifiés. Si tout correspond, l’audio est prêt et seule l’exportation est reconstruite.\n\nTout régénérer génère à nouveau chaque segment. L’audio précédent est conservé jusqu’à la réussite de son remplacement.",
+  "generation_existing_audio_message": "La génération ne peut continuer que si le texte de l’étape 1 est inchangé. Les segments valides dont la voix et les réglages correspondent sont réutilisés ; les audios en attente, en échec ou obsolètes sont générés. Si tout correspond, seul l’export est reconstruit.\n\nTout régénérer recrée tous les segments depuis l’étape 1 et remplace les modifications faites dans Review. L’audio précédent est conservé jusqu’à la réussite de son remplacement.",
   "generation_continue": "Continuer la génération",
   "generation_regenerate_all": "Tout régénérer",
   "hf_token_label": "Jeton d’accès (facultatif)",
-  "hf_token_help": "Utilisez un jeton de lecture pour télécharger les modèles Hugging Face. Enregistré localement dans config.json, il s’applique aux nouveaux processus de téléchargement. Laissez ce champ vide pour utiliser HF_TOKEN ou une connexion Hugging Face existante dans le dossier de cache du moteur."
+  "hf_token_help": "Utilisez un jeton de lecture pour télécharger les modèles Hugging Face. Enregistré localement dans config.json, il s’applique aux nouveaux processus de téléchargement. Laissez ce champ vide pour utiliser HF_TOKEN ou une connexion Hugging Face existante dans le dossier de cache du moteur.",
+  "review_empty_audio_title": "Récupération des audios vides",
+  "review_empty_audio_retries": "Nouvelles tentatives (0 = illimité)",
+  "review_empty_audio_help": "Nouvelles tentatives après une synthèse vide, indépendamment de Whisper. Par défaut : 3 tentatives supplémentaires. La valeur 0 relance sans limite jusqu'à la réussite ou l'annulation. Les autres erreurs arrêtent la génération.",
+  "qwen_download_settings": "Paramètres de téléchargement Qwen",
+  "qwen_download_help": "Les champs vides utilisent les variables d’environnement ou la source par défaut. Le mode hors ligne nécessite Python, tous les paquets wheel et le cache complet du modèle. Un miroir peut rediriger vers un CDN bloqué.",
+  "qwen_pip_index": "Index des paquets Python",
+  "qwen_torch_index": "Index PyTorch (facultatif)",
+  "qwen_hf_endpoint": "Serveur Hugging Face",
+  "qwen_wheel_directory": "Dossier des paquets wheel hors ligne",
+  "qwen_offline": "Installation hors ligne (sans téléchargement)",
+  "qwen_xet_auto": "Automatique (désactiver pour les miroirs)",
+  "qwen_xet_disable": "Désactiver Xet",
+  "qwen_xet_allow": "Autoriser Xet",
+  "qwen_stall_timeout": "Délai sans progression avant arrêt (secondes)",
+  "qwen_cache_directory": "Cache du modèle hors ligne : {path}"
 }

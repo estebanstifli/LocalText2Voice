@@ -7,6 +7,46 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-11-28
+
+### Fixed
+
+- Prevent Continue generation from rebuilding Stage 2 from a changed Stage 1
+  script. A separate generation-source fingerprint survives saving drafts,
+  reopening, cloning and portable project import; UI and Engine Host both enforce
+  the check. Existing Review edits remain separate from the original script.
+- Safely migrate SQLite to schema 8 without assuming that an older saved draft
+  was the text used to generate audio. Older generated projects without a
+  fingerprint require Regenerate all to enable Continue; their audio remains in Review.
+- Use unique temporary WAVs for Qwen previews and release the player before
+  another preview. Retry cleanup of Windows-locked files without deleting reference
+  recordings or project audio; delayed playback callbacks cannot unload a newer preview.
+- Show Qwen HTTP/Xet download byte progress, detect stalled transfers, and terminate
+  the child process before cleaning installation staging. Preserve partial Hub cache
+  downloads and do not treat a network stall as a reason to retry loading on CPU.
+- Honor inherited/offline Qwen download settings and wheel directories containing
+  spaces. Report missing offline cache content clearly, including the speech tokenizer.
+
+### Added
+
+- Qwen download settings for Python/PyTorch package sources, Hugging Face endpoints,
+  offline wheels, offline mode, Xet selection and a configurable stall timeout.
+  Settings stay local to the installation and are excluded from portable projects.
+  Pin the Qwen worker's Hugging Face Hub dependency to 0.36.1 for its progress hooks.
+- Optional `end_frame_paths` in MCP `sb_generate_videos` for Alibaba Cloud
+  `wan2.7-i2v` and LTX. Validate references before submitting a batch, reject unsupported
+  providers, and retain only pending-scene references when retrying a partial batch.
+- Translated download, generation-protection and empty-audio recovery controls in
+  all 11 UI languages, plus a Qwen offline installation guide.
+
+### Changed
+
+- Make empty-WAV synthesis retries configurable in Settings > Review, including
+  when Whisper is disabled. Default: 3 additional attempts (4 total), replacing the
+  previous fixed 3 total attempts. Zero means unlimited retries until success or
+  cancellation; non-empty-audio errors still stop. Apply changes to reused Host engines.
+- Keep audio.cpp at v0.9.5 and optional AI models outside the base Windows installer.
+
 ## [3.0.1] - 2026-11-17
 
 ### Added
@@ -772,7 +812,8 @@ Unpublished local preparation, incorporated into 3.0.0.
 - Improved uninstall behavior so downloaded AI assets can be removed while
   projects, exports, settings, music, and logs are preserved.
 
-[Unreleased]: https://github.com/estebanstifli/LocalText2Voice/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/estebanstifli/LocalText2Voice/compare/v3.0.2...HEAD
+[3.0.2]: https://github.com/estebanstifli/LocalText2Voice/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/estebanstifli/LocalText2Voice/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/estebanstifli/LocalText2Voice/compare/v2.2.0...v3.0.0
 [2.3.0]: https://github.com/estebanstifli/LocalText2Voice/blob/v3.0.0/docs/releases/v2.3.0.md

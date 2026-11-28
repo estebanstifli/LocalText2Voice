@@ -1,6 +1,8 @@
 {
+  "generation_source_unknown": "The original generation text cannot be verified for this older project, so Continue generation is unavailable.\n\nChoose Regenerate all to generate Stage 2 again, or cancel and work with the existing segments in Review.",
+  "generation_source_changed": "The Stage 1 text has changed since generation started. Continue generation is unavailable.\n\nChoose Regenerate all to generate Stage 2 again from the current text, or cancel and edit individual segments in Review. Changes made in Review are not carried over when regenerating from Stage 1.",
   "generation_existing_audio": "This project already has audio",
-  "generation_existing_audio_message": "Continue generation reuses valid segments whose text, voice and settings still match, and generates pending, failed or changed segments. If everything already matches, the audio is ready and only the export is rebuilt.\n\nRegenerate all generates every segment again. Previous audio is kept until its replacement succeeds.",
+  "generation_existing_audio_message": "Continue generation is available only while the Stage 1 text is unchanged. It reuses valid segments with matching voice and settings and generates pending, failed or outdated audio. If everything matches, only the export is rebuilt.\n\nRegenerate all generates every segment again from Stage 1, replacing any segment edits made in Review. Previous audio is kept until its replacement succeeds.",
   "generation_continue": "Continue generation",
   "generation_regenerate_all": "Regenerate all",
   "hf_token_label": "Access token (optional)",
@@ -2209,5 +2211,20 @@
   "voice_conflict_overwrite": "A voice named \"{name}\" already exists.\nOverwrite it with this preview? Choose No to use a different name.",
   "voice_conflict_rename": "The name \"{name}\" is already in use. Choose a different name to avoid ambiguity.",
   "voice_conflict_save": "Save voice",
-  "voice_conflict_name": "New voice name:"
+  "voice_conflict_name": "New voice name:",
+  "review_empty_audio_title": "Empty audio recovery",
+  "review_empty_audio_retries": "Retries (0 = unlimited)",
+  "review_empty_audio_help": "Retries after empty synthesis, independently of Whisper. Default: 3 additional attempts. A value of 0 means unlimited retries until success or cancellation. Other errors stop generation.",
+  "qwen_download_settings": "Qwen Download settings",
+  "qwen_download_help": "Empty fields inherit environment variables or use the default source. Offline mode requires Python, all dependency wheels and a complete model cache. A mirror may still redirect to a blocked CDN.",
+  "qwen_pip_index": "Python package index",
+  "qwen_torch_index": "PyTorch index (optional)",
+  "qwen_hf_endpoint": "Hugging Face endpoint",
+  "qwen_wheel_directory": "Offline wheel directory",
+  "qwen_offline": "Offline installation (no downloads)",
+  "qwen_xet_auto": "Automatic (disable for mirrors)",
+  "qwen_xet_disable": "Disable Xet",
+  "qwen_xet_allow": "Allow Xet",
+  "qwen_stall_timeout": "Download stall timeout (seconds)",
+  "qwen_cache_directory": "Offline model cache: {path}"
 }

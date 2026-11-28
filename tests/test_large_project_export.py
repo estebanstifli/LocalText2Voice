@@ -444,7 +444,8 @@ def test_pipeline_interruption_preserves_published_audio(
         AudioGroup("Chapter", tuple(TextChunk(str(i), True) for i in range(8)))
     ]
     options = AudioGenerationOptions(
-        tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id
+        tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id,
+        generation_mode="regenerate",
     )
     with pytest.raises(GenerationCancelled if cancel else AudioPipelineError):
         pipeline.generate("A book", options)
@@ -575,6 +576,7 @@ def test_real_export_finishes_snapshots_after_audio_and_reports_stages(
         ffmpeg,
         audio_format="m4b",
         project_audiobook_id=book.id,
+        generation_mode="regenerate",
         pause_between_blocks_ms=200,
     )
     pipeline = AudioPipeline(
@@ -616,7 +618,8 @@ def test_full_pipeline_snapshot_count_is_bounded(project, tmp_path, ffmpeg, coun
     )
     pipeline._prepare_groups = lambda *_: [AudioGroup("Chapter", chunks)]
     options = AudioGenerationOptions(
-        tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id
+        tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id,
+        generation_mode="regenerate",
     )
     with patch.object(
         store, "_write_text_atomic", wraps=store._write_text_atomic
@@ -663,7 +666,8 @@ def test_host_and_worker_transport_structured_progress_and_terminal_state(
 
             pipeline.stage_callback = capture
             options = AudioGenerationOptions(
-                tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id
+                tmp_path / "exports", {}, ffmpeg, project_audiobook_id=book.id,
+                generation_mode="regenerate",
             )
             outputs = pipeline.generate("First. {{pause 200}} Second.", options)
             return {

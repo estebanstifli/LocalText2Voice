@@ -1,4 +1,6 @@
 {
+  "generation_source_unknown": "この旧プロジェクトの生成に使われた元のテキストを確認できないため、生成を続行できません。\n\nすべて再生成を選択してステージ 2 を生成し直すか、キャンセルして Review で既存のセグメントを編集してください。",
+  "generation_source_changed": "生成開始後にステージ 1 のテキストが変更されました。生成を続行できません。\n\nすべて再生成を選択して現在のテキストからステージ 2 を生成し直すか、キャンセルして Review で個々のセグメントを編集してください。ステージ 1 から再生成すると、Review での編集は引き継がれません。",
   "model": "モデル",
   "compute_device": "バックエンド",
   "reference_text": "参照音声の文字起こし",
@@ -2205,9 +2207,24 @@
   "segment_engine_missing_transcript": "参照音声の正確な文字起こしを入力してください。",
   "segment_engine_invalid_wav": "このエンジンには空でない非圧縮 PCM WAV の参照音声が必要です。",
   "generation_existing_audio": "このプロジェクトには既に音声があります",
-  "generation_existing_audio_message": "生成を続行すると、テキスト・声・設定が一致する有効なセグメントを再利用し、未処理・失敗・変更済みのセグメントを生成します。すべて一致している場合、音声は既に準備できているため、書き出しのみを再実行します。\n\nすべて再生成すると、各セグメントを作り直します。置き換えに成功するまで、以前の音声は保持されます。",
+  "generation_existing_audio_message": "生成を続行できるのは、ステージ 1 のテキストが変更されていない場合のみです。音声と設定が一致する有効なセグメントを再利用し、未処理、失敗、または古い音声を生成します。すべて一致する場合はエクスポートのみ再作成します。\n\nすべて再生成すると、ステージ 1 から全セグメントを生成し直し、Review での編集を置き換えます。以前の音声は、代わりの音声の生成が成功するまで保持されます。",
   "generation_continue": "生成を続行",
   "generation_regenerate_all": "すべて再生成",
   "hf_token_label": "アクセストークン（任意）",
-  "hf_token_help": "Hugging Face モデルのダウンロードには読み取り専用トークンを使用してください。ローカルの config.json に保存され、新しいダウンロードプロセスに適用されます。空欄の場合、HF_TOKEN またはエンジンのキャッシュフォルダーにある既存の Hugging Face ログイン情報を使用します。"
+  "hf_token_help": "Hugging Face モデルのダウンロードには読み取り専用トークンを使用してください。ローカルの config.json に保存され、新しいダウンロードプロセスに適用されます。空欄の場合、HF_TOKEN またはエンジンのキャッシュフォルダーにある既存の Hugging Face ログイン情報を使用します。",
+  "review_empty_audio_title": "空の音声からの復旧",
+  "review_empty_audio_retries": "再試行回数（0 = 無制限）",
+  "review_empty_audio_help": "空の音声が生成された場合、Whisperとは独立して再試行します。既定値は追加で3回です。0の場合、成功またはキャンセルまで無制限に再試行します。それ以外のエラーでは生成を停止します。",
+  "qwen_download_settings": "Qwen ダウンロード設定",
+  "qwen_download_help": "空欄は環境変数または既定の配布元を使用します。オフラインモードには Python、すべての依存 wheel、完全なモデルキャッシュが必要です。ミラーがブロックされた CDN に転送する場合もあります。",
+  "qwen_pip_index": "Python パッケージインデックス",
+  "qwen_torch_index": "PyTorch インデックス（任意）",
+  "qwen_hf_endpoint": "Hugging Face エンドポイント",
+  "qwen_wheel_directory": "オフライン wheel フォルダー",
+  "qwen_offline": "オフラインインストール（ダウンロードなし）",
+  "qwen_xet_auto": "自動（ミラー使用時は無効）",
+  "qwen_xet_disable": "Xet を無効にする",
+  "qwen_xet_allow": "Xet を許可する",
+  "qwen_stall_timeout": "進捗がない場合のタイムアウト（秒）",
+  "qwen_cache_directory": "オフラインモデルキャッシュ: {path}"
 }
