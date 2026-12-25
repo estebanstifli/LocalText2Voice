@@ -2180,6 +2180,25 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             action.setData(template)
             item = {**command, "template": template, "cursor": cursor}
             action.triggered.connect(lambda _checked=False, entry=item: self._insert_markup_template(entry))
+        from app.tts.cosyvoice3_tags import (EMOTION_INSTRUCTIONS as COSYVOICE3_EMOTIONS,
+                                             STYLE_INSTRUCTIONS as COSYVOICE3_STYLES)
+        cosyvoice3_menu = add_submenu(menu, "CosyVoice3")
+        emotions_menu = add_submenu(cosyvoice3_menu, self.tr("higgs_category_emotion", "Emotions"))
+        styles_menu = add_submenu(cosyvoice3_menu, self.tr("higgs_category_style", "Styles"))
+        for name in [*COSYVOICE3_EMOTIONS, "custom", "off"]:
+            template = '{{emotion custom ""}}' if name == "custom" else '{{emotion ' + name + '}}'
+            action = emotions_menu.addAction(self.tr("indextts_emotion_" + emotion_keys.get(name, name), name.capitalize()))
+            action.setData(template)
+            action.setToolTip(template)
+            item = {**command, "template": template, "cursor": '{{emotion custom "' if name == "custom" else template}
+            action.triggered.connect(lambda _checked=False, entry=item: self._insert_markup_template(entry))
+        for label, instruction in COSYVOICE3_STYLES.items():
+            template = '{{emotion custom "' + instruction + '"}}'
+            action = styles_menu.addAction(self.tr("breeze_style_" + label.lower(), label))
+            action.setData(template)
+            action.setToolTip(template)
+            item = {**command, "template": template, "cursor": template}
+            action.triggered.connect(lambda _checked=False, entry=item: self._insert_markup_template(entry))
         from app.tts.voxcpm_tags import EMOTION_INSTRUCTIONS as VOXCPM_EMOTIONS
         voxcpm_menu = add_submenu(menu, "VoxCPM 2")
         emotions_menu = add_submenu(voxcpm_menu, self.tr("higgs_category_emotion", "Emotions"))
@@ -13072,6 +13091,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         self.indextts_chunk_size_spin = self._engine_chunk_spin()
         self.audiocpp_chunk_size_spin = self._engine_chunk_spin()
         self.breeze_chunk_size_spin = self._engine_chunk_spin()
+        self.cosyvoice3_chunk_size_spin = self._engine_chunk_spin()
         self.voxcpm_chunk_size_spin = self._engine_chunk_spin()
         self.fish_chunk_size_spin = self._engine_chunk_spin()
         self.f5_russian_chunk_size_spin = self._engine_chunk_spin()
@@ -13107,6 +13127,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         splitting_form.addRow("Higgs Audio v3", self.audiocpp_chunk_size_spin)
         splitting_form.addRow("Fish Audio S2 Pro", self.fish_chunk_size_spin)
         splitting_form.addRow("Breeze TTS 2", self.breeze_chunk_size_spin)
+        splitting_form.addRow("CosyVoice3", self.cosyvoice3_chunk_size_spin)
         splitting_form.addRow("VoxCPM 2", self.voxcpm_chunk_size_spin)
 
         libraries_group = QGroupBox(
@@ -13210,6 +13231,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             "audiocpp": getattr(self, "audiocpp_chunk_size_spin", None),
             "audiocpp:fish_audio_s2_pro_q8_0": getattr(self, "fish_chunk_size_spin", None),
             "audiocpp:breeze_tts_2_q8_0": getattr(self, "breeze_chunk_size_spin", None),
+            "audiocpp:cosyvoice3_q8_0": getattr(self, "cosyvoice3_chunk_size_spin", None),
             "audiocpp:voxcpm2_q8_0": getattr(self, "voxcpm_chunk_size_spin", None),
             "f5_russian": getattr(self, "f5_russian_chunk_size_spin", None),
         }
@@ -16077,6 +16099,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
         self.indextts_chunk_size_spin.setValue(chunk_size_for("indextts"))
         self.audiocpp_chunk_size_spin.setValue(chunk_size_for("audiocpp"))
         self.breeze_chunk_size_spin.setValue(chunk_size_for("audiocpp:breeze_tts_2_q8_0"))
+        self.cosyvoice3_chunk_size_spin.setValue(chunk_size_for("audiocpp:cosyvoice3_q8_0"))
         self.voxcpm_chunk_size_spin.setValue(chunk_size_for("audiocpp:voxcpm2_q8_0"))
         self.fish_chunk_size_spin.setValue(chunk_size_for("audiocpp:fish_audio_s2_pro_q8_0"))
         self.f5_russian_chunk_size_spin.setValue(chunk_size_for("f5_russian"))
@@ -21055,6 +21078,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
             self.indextts_chunk_size_spin,
             self.audiocpp_chunk_size_spin,
             self.breeze_chunk_size_spin,
+            self.cosyvoice3_chunk_size_spin,
             self.voxcpm_chunk_size_spin,
             self.fish_chunk_size_spin,
             self.output_picker,
@@ -21165,6 +21189,7 @@ class MainWindow(AudioCppSettingsMixin, IndexTTSSettingsMixin, QMainWindow):
                     "indextts": self.indextts_chunk_size_spin.value(),
                     "audiocpp": self.audiocpp_chunk_size_spin.value(),
                     "audiocpp:breeze_tts_2_q8_0": self.breeze_chunk_size_spin.value(),
+                    "audiocpp:cosyvoice3_q8_0": self.cosyvoice3_chunk_size_spin.value(),
                     "audiocpp:voxcpm2_q8_0": self.voxcpm_chunk_size_spin.value(),
                     "audiocpp:fish_audio_s2_pro_q8_0": self.fish_chunk_size_spin.value(),
                     "f5_russian": self.f5_russian_chunk_size_spin.value(),

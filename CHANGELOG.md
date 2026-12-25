@@ -7,6 +7,29 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [3.0.3] - 2026-12-25
+
+### Added
+
+- Add CosyVoice3 Q8 through the pinned audio.cpp runtime, with verified optional
+  weights, zero-shot and cross-lingual voice cloning, instruction-conditioned
+  emotion control, shared Voice Gallery references, MCP/Engine Host exposure,
+  per-segment Review controls and `{{emotion ...}}` markup support.
+
+### Fixed
+
+- Report audio.cpp model-license download failures with an actionable engine error
+  and show the license-download stage in installation progress.
+- Translate the CosyVoice3 mode selector in Review using the same localized labels
+  as Settings. New controls are available in all 11 UI languages.
+
+### Changed
+
+- Expose CosyVoice3 template, token limits, sampling seed, top-k and internal chunk
+  size through the existing MCP generation tools. Keep model parameters separate.
+- Keep audio.cpp pinned to v0.9.5. CosyVoice3 weights (approximately 2.26 GB) are
+  downloaded on demand and are not bundled in the Windows installer.
+
 ## [3.0.2] - 2026-11-28
 
 ### Fixed

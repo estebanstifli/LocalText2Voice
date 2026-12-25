@@ -15,7 +15,8 @@ import wave
 
 from app.utils.atomic_audio import EmptyWavError
 from app.utils.paths import resolve_large_asset_path
-from .audiocpp_config import MODELS, BREEZE_MODEL, BREEZE_FIELDS, VOXCPM_MODELS, validated_config
+from .audiocpp_config import (MODELS, BREEZE_MODEL, BREEZE_FIELDS, VOXCPM_MODELS,
+                              COSYVOICE3_MODEL, validated_config)
 from .audiocpp_manager import AudioCppManager
 from .api_engines import CustomHTTPTTSEngine
 from .base import TTSCancelled, TTSEngineError
@@ -66,8 +67,12 @@ class AudioCppTTSEngine(CustomHTTPTTSEngine):
         if MODELS[config["model"]].requires_reference and not reference:
             raise TTSEngineError(f"{MODELS[config['model']].name} requires a reference WAV. Choose one in the audio.cpp settings.")
         if reference:
-            if config["model"] == BREEZE_MODEL and not str(config.get("reference_text", "")).strip():
-                raise TTSEngineError("Breeze voice cloning requires the exact transcript of the reference WAV.")
+            transcript_required = (config["model"] == BREEZE_MODEL or
+                                   (config["model"] == COSYVOICE3_MODEL and
+                                    config["template_name"] == "zero_shot"))
+            if transcript_required and not str(config.get("reference_text", "")).strip():
+                model_name = "Breeze voice cloning" if config["model"] == BREEZE_MODEL else "CosyVoice3 zero-shot mode"
+                raise TTSEngineError(f"{model_name} requires the exact transcript of the reference WAV.")
             path = resolve_large_asset_path(reference)
             try:
                 with wave.open(str(path), "rb") as audio:
@@ -211,6 +216,17 @@ class AudioCppTTSEngine(CustomHTTPTTSEngine):
                 # Omitting the seed uses upstream's fixed seed 0, not random sampling.
                 if config["seed"] < 0:
                     payload["options"]["seed"] = secrets.randbelow(2147483648)
+            if config["model"] == COSYVOICE3_MODEL:
+                payload["options"] = {
+                    key: config[key] for key in (
+                        "template_name", "top_k", "min_tokens", "max_tokens",
+                        "num_inference_steps", "text_chunk_size",
+                    )
+                }
+                payload["options"]["seed"] = (config["seed"] if config["seed"] >= 0
+                                               else secrets.randbelow(2147483648))
+                if config["template_name"] == "instruct":
+                    payload["options"]["instruct"] = config["instruction"]
             if config["reference_audio_path"]:
                 payload["voice_ref"] = str(resolve_large_asset_path(config["reference_audio_path"]).resolve())
                 if config["model"] not in VOXCPM_MODELS:

@@ -260,6 +260,38 @@ def test_breeze_explicit_instruction_overrides_pending_emotion(tmp_path):
     assert pipeline._voice_config_for_chunk(config, groups[0].chunks[0])["instruction"] == "Speak softly."
 
 
+def test_cosyvoice3_emotion_markup_switches_native_template(application, tmp_path):
+    from app.tts.audiocpp_config import COSYVOICE3_MODEL, model_config
+
+    reference = tmp_path / "reference.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\0\0" * 240)
+    config = {**model_config({
+        "model": COSYVOICE3_MODEL,
+        "reference_audio_path": str(reference),
+        "reference_text": "Exact reference transcript.",
+    }), "engine": "audiocpp"}
+    pipeline = AudioPipeline(Mock())
+    options = AudioGenerationOptions(output_dir=tmp_path, voice_config=config, ffmpeg_path="ffmpeg")
+    source = '{{emotion custom "Warm bedtime narrator"}}Soft. {{emotion happy}}Bright. {{emotion off}}Neutral.'
+    chunks = [chunk for group in pipeline._prepare_groups(source, options) for chunk in group.chunks]
+    snapshots = [pipeline._voice_config_for_chunk(config, chunk) for chunk in chunks]
+    assert [(item["template_name"], item["instruction"]) for item in snapshots] == [
+        ("instruct", "Warm bedtime narrator"),
+        ("instruct", "Speak with a happy and cheerful tone."),
+        ("zero_shot", ""),
+    ]
+    dialog = SegmentDetailDialog(chunks[0].text, snapshots[0], [], tr)
+    assert dialog.tabs.count() == 3
+    assert dialog.fields["template_name"].currentData() == "instruct"
+    dialog.breeze_preset_combo.setCurrentIndex(1)
+    _, edited = dialog.values()
+    assert edited["template_name"] == "zero_shot" and edited["instruction"] == ""
+
+
 @pytest.mark.parametrize("model_id", ["voxcpm2_q8_0", "voxcpm2_bf16", "voxcpm2_orig"])
 def test_voxcpm_markup_chunks_and_review_snapshot(application, tmp_path, model_id):
     from app.tts.audiocpp_config import VOXCPM_MODEL, model_config

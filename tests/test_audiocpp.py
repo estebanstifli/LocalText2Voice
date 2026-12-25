@@ -265,6 +265,10 @@ def test_catalog_registry_settings_service_and_markup(tmp_path):
     assert service.engine_status()["audiocpp"]["loaded"] is False
     row = next(row for row in service.list_engines() if row["id"] == "audiocpp")
     assert {m["id"] for m in row["models"]} == set(MODELS)
+    cosy = next(model for model in row["models"] if model["id"] == "cosyvoice3_q8_0")
+    assert cosy["supports_voice_cloning"] and cosy["supports_emotion_control"]
+    assert cosy["templates"] == ["zero_shot", "cross_lingual", "instruct"]
+    assert "es" in cosy["languages"] and cosy["requires_reference"]
     config = service._voice_config("audiocpp", {"model": "fish_audio_s2_pro_q8_0", "voice": "Ana", "speed": 1.2})
     assert config["reference_audio_path"] == "ana.wav"
     assert config["model"] == "fish_audio_s2_pro_q8_0"
@@ -346,6 +350,12 @@ def test_install_publishes_complete_runtime_model_and_license(tmp_path, monkeypa
     manager.remove_model(third.id)
     assert not manager.is_installed(third.id, "cpu")
     assert manager.is_installed(other.id, "cpu") and manager.is_installed(spec.id, "cpu")
+    cosy = replace(MODELS["cosyvoice3_q8_0"], size=5)
+    monkeypatch.setitem(MODELS, cosy.id, cosy)
+    manager.install(cosy.id, "cpu", lambda *a: None)
+    assert manager.is_installed(cosy.id, "cpu")
+    manager.remove_model(cosy.id)
+    assert not manager.is_installed(cosy.id, "cpu")
     fourth = replace(MODELS["voxcpm2_q8_0"], size=5)
     monkeypatch.setitem(MODELS, fourth.id, fourth)
     manager.install(fourth.id, "cpu", lambda *a: None)
@@ -416,6 +426,63 @@ def test_breeze_model_settings_are_isolated():
     for invalid in ({"guidance_scale": -1}, {"depth_temperature": float("nan")}, {"instruction": 5}):
         with pytest.raises(ValueError):
             validated_config({"model": BREEZE_MODEL, **invalid})
+
+
+def test_cosyvoice3_modes_cloning_and_instruction_transport(native_engine, tmp_path):
+    from app.tts.audiocpp_config import COSYVOICE3_MODEL, model_config
+
+    engine, _, log = native_engine
+    spec = MODELS[COSYVOICE3_MODEL]
+    assert spec.license_url == "https://github.com/QwenAudio/CosyVoice/blob/main/LICENSE"
+    assert spec.url.endswith("/CosyVoice3-GGUF/cosyvoice3-q8_0.gguf")
+    reference = tmp_path / "cosy-reference.wav"
+    with wave.open(str(reference), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes(b"\0\0" * 240)
+
+    config = model_config({
+        "model": COSYVOICE3_MODEL,
+        "reference_audio_path": str(reference),
+        "reference_text": "This is the exact reference transcript.",
+        "seed": 73,
+    })
+    engine.synthesize_to_wav("Hola desde CosyVoice3.", tmp_path / "zero-shot.wav", config)
+    request = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert request["model"] == COSYVOICE3_MODEL
+    assert request["voice_ref"] == str(reference.resolve())
+    assert request["reference_text"] == config["reference_text"]
+    assert request["options"] == {
+        "template_name": "zero_shot", "top_k": 25, "min_tokens": -1,
+        "max_tokens": -1, "num_inference_steps": 10,
+        "text_chunk_size": 600, "seed": 73,
+    }
+
+    cross = {**config, "template_name": "cross_lingual", "reference_text": ""}
+    engine.synthesize_to_wav("Bonjour.", tmp_path / "cross.wav", cross)
+    request = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert request["options"]["template_name"] == "cross_lingual"
+    assert "instruct" not in request["options"]
+
+    directed = {**config, "template_name": "instruct",
+                "instruction": "Speak warmly with quiet excitement.", "seed": -1}
+    engine.synthesize_to_wav("Buenas noches.", tmp_path / "instruct.wav", directed)
+    request = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert request["options"]["template_name"] == "instruct"
+    assert request["options"]["instruct"] == directed["instruction"]
+    assert 0 <= request["options"]["seed"] <= 2147483647
+    assert directed["seed"] == -1
+
+    with pytest.raises(TTSEngineError, match="exact transcript"):
+        engine.validate({**config, "reference_text": ""})
+    for invalid in (
+        {"template_name": "unknown"}, {"min_tokens": -2},
+        {"max_tokens": 0}, {"min_tokens": 20, "max_tokens": 10},
+        {"num_inference_steps": 0}, {"instruction": 7},
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            validated_config({**config, **invalid})
 
 
 @pytest.mark.parametrize("model_id", ["voxcpm2_q8_0", "voxcpm2_bf16", "voxcpm2_orig"])

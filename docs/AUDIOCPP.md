@@ -15,11 +15,12 @@ runtime support and tests. This is not an automatic catalog of all upstream mode
 | Higgs Audio v3 TTS 4B Q8 | `higgs_audio_tts_4b_q8_0` | 5.10 GB | Required |
 | Fish Audio S2 Pro Q8 | `fish_audio_s2_pro_q8_0` | 6.32 GB | Optional |
 | Breeze TTS 2 Q8 | `breeze_tts_2_q8_0` | 5.08 GB | Optional; exact transcript required when cloning |
+| CosyVoice3 Q8 | `cosyvoice3_q8_0` | 2.26 GB | Required; exact transcript required in zero-shot mode |
 | VoxCPM 2 Q8 | `voxcpm2_q8_0` | 2.96 GB | Optional speaker reference |
 | VoxCPM 2 BF16 | `voxcpm2_bf16` | 4.77 GB | Optional speaker reference |
 | VoxCPM 2 Original | `voxcpm2_orig` | 4.96 GB | Optional speaker reference |
 
-All six variants produce WAV narration, not live streaming. Their languages are inferred
+All seven variants produce WAV narration, not live streaming. Their languages are inferred
 from text. `{{lang ...}}` records the language but does not force native language
 selection. Speed and volume use the application's WAV postprocessing.
 
@@ -29,7 +30,7 @@ Run the updated source application and restart any persistent EngineHost before
 testing new code (stop/start in host settings). Existing packaged executables
 have not been rebuilt by this change.
 
-1. Open Settings > TTS Engines and select the Higgs, Fish, Breeze or VoxCPM 2 row.
+1. Open Settings > TTS Engines and select the Higgs, Fish, Breeze, CosyVoice3 or VoxCPM 2 row.
 2. Choose CPU, CUDA 12.4 or Vulkan on Windows. CPU is the initial default, not
    automatic GPU detection. A compatible GPU driver is required for GPU use.
 3. Install the selected model/runtime after reading its separate license.
@@ -40,7 +41,7 @@ have not been rebuilt by this change.
    keeps the native process alive between segments. Changing model, backend or
    GPU replaces the process. Cancellation stops it, so the next job reloads it.
 
-Higgs uses 200-character chunks by default and Fish uses 400; Breeze uses 600. Configure their
+Higgs uses 200-character chunks by default, Fish and VoxCPM use 400, and Breeze and CosyVoice3 use 600. Configure their
 separate limits under Advanced. Temperature, top-p, top-k, seed, maximum tokens
 and internal chunk size are exposed in settings. Higgs retries the specific
 max-tokens-before-EOC failure at most twice, raising the limit up to 4096 (without
@@ -48,6 +49,14 @@ reducing an already larger limit), halving internal chunks and varying fixed
 seeds. It retains the text/tags and does not save incomplete audio on failure.
 
 ## Native expression controls
+
+CosyVoice3 requires a reference WAV and offers three native modes: zero-shot
+cloning with its exact transcript, cross-lingual cloning, and instruction mode.
+Instruction mode accepts free-form emotion and delivery text. The markup editor's
+`{{emotion happy}}`, `{{emotion calm}}`, `{{emotion custom "Warm bedtime narrator"}}`
+and `{{emotion off}}` commands switch each affected segment between instruction
+and zero-shot mode. Numeric emotion percentages are ignored because the model
+uses natural-language direction rather than a calibrated intensity value.
 
 The Emotion > Higgs/Fish menus insert literal native controls, not application
 `{{emotion}}` commands. Selecting a menu does not select the engine. Native Fish
@@ -113,7 +122,8 @@ references by segment. The private native server binds to loopback on a free por
 
 Model terms are independent of the application/runtime license. Read the actual
 [Higgs license](https://huggingface.co/bosonai/higgs-tts-3-4b/blob/main/LICENSE) and
-[Fish license](https://huggingface.co/fishaudio/s2-pro/blob/main/LICENSE.md) before
+[Fish license](https://huggingface.co/fishaudio/s2-pro/blob/main/LICENSE.md), and
+[CosyVoice3 Apache-2.0 license](https://github.com/QwenAudio/CosyVoice/blob/main/LICENSE) before
 installation/use. Quantization does not remove those conditions. Upstream legal
 notices are retained, including "Built with Fish Audio".
 

@@ -94,6 +94,19 @@ def test_audiocpp_options_forwarded_to_host(monkeypatch):
     assert calls[-1][2]["guidance_scale"] == 2.5
     assert calls[-1][2]["num_inference_steps"] == 15
     assert calls[-1][2]["text"] == "{{emotion happy}}Hola."
+    bridge.generate_audio(
+        "Buenas noches.", engine_id="audiocpp", model="cosyvoice3_q8_0",
+        reference_audio_path="voice.wav", template_name="instruct",
+        instruction="Speak warmly.", min_tokens=-1, max_tokens=-1,
+        top_k=25, seed=1986, text_chunk_size=600,
+    )
+    assert calls[-1][2]["model"] == "cosyvoice3_q8_0"
+    assert calls[-1][2]["template_name"] == "instruct"
+    assert calls[-1][2]["instruction"] == "Speak warmly."
+    assert calls[-1][2]["min_tokens"] == calls[-1][2]["max_tokens"] == -1
+    assert calls[-1][2]["top_k"] == 25
+    assert calls[-1][2]["seed"] == 1986
+    assert calls[-1][2]["text_chunk_size"] == 600
 
 
 

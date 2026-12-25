@@ -13,7 +13,7 @@ ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8-sig"))
 NEW_KEYS = {
     key for key in ENGLISH
     if key.startswith(("indextts_", "h3_", "markup_emotion_", "runpod_metrics_",
-                       "audiocpp_", "higgs_", "fish_", "breeze_", "voxcpm_", "segment_", "voice_conflict_",
+                       "audiocpp_", "higgs_", "fish_", "breeze_", "voxcpm_", "cosyvoice3_", "segment_", "voice_conflict_",
                        "review_empty_audio", "qwen_download_", "qwen_pip_", "qwen_torch_", "qwen_hf_", "qwen_wheel_", "qwen_offline", "qwen_xet_", "qwen_stall_", "qwen_cache_"))
 } | {"runpod_export_metrics", "runpod_job_timing", "generation_stage_time_status",
      "project_rename_busy", "project_folder_renamed", "output_relative",
@@ -36,6 +36,8 @@ def test_release_strings_present_and_placeholders_match(path):
             "generation_continue", "generation_regenerate_all", "hf_token_label", "hf_token_help",
         }):
             assert text != ENGLISH[key], (path.name, key, "Untranslated release string")
+        if path.stem != "en" and key.startswith("cosyvoice3_"):
+            assert text != ENGLISH[key], (path.name, key, "Untranslated CosyVoice3 string")
         fields = lambda value: {
             field for _, field, _, _ in Formatter().parse(value) if field is not None
         }

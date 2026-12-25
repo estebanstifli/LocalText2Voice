@@ -9,6 +9,7 @@ import stat
 import tarfile
 import tempfile
 import threading
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -207,8 +208,14 @@ class AudioCppManager:
         # Preserve upstream terms alongside the converted weights.
         license_url = spec.license_url.replace("/blob/", "/raw/")
         self._check()
-        with urllib.request.urlopen(license_url, timeout=30) as response:
-            license_text = response.read(256 * 1024).decode("utf-8")
+        progress(0, 0, f"Downloading license for {spec.name}")
+        try:
+            with urllib.request.urlopen(license_url, timeout=30) as response:
+                license_text = response.read(256 * 1024).decode("utf-8")
+        except urllib.error.URLError as exc:
+            raise TTSEngineError(
+                f"Could not download the license for {spec.name}: {exc}"
+            ) from exc
         (path.parent / "LICENSE.txt").write_text(license_text, encoding="utf-8")
         (path.parent / "NOTICE.txt").write_text(spec.notice + "\nConverted GGUF package published by audio-cpp/audio.cpp-gguf.\n" + spec.license_url, encoding="utf-8")
         self.download(spec.url, path, spec.size, spec.sha256, progress)

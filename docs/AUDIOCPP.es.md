@@ -17,11 +17,12 @@ El catálogo de esta entrega contiene:
 | Higgs Audio v3 TTS 4B Q8 | `higgs_audio_tts_4b_q8_0` | 5,10 GB |
 | Fish Audio S2 Pro Q8 | `fish_audio_s2_pro_q8_0` | 6,32 GB |
 | Breeze TTS 2 Q8 | `breeze_tts_2_q8_0` | 5,08 GB |
+| CosyVoice3 Q8 | `cosyvoice3_q8_0` | 2,26 GB |
 | VoxCPM 2 Q8 | `voxcpm2_q8_0` | 2,96 GB |
 | VoxCPM 2 BF16 | `voxcpm2_bf16` | 4,77 GB |
 | VoxCPM 2 Original | `voxcpm2_orig` | 4,96 GB |
 
-Los tamaños son de descarga y no representan el consumo de RAM/VRAM. Las seis variantes se
+Los tamaños son de descarga y no representan el consumo de RAM/VRAM. Las siete variantes se
 usan mediante generación offline de WAV. Esta entrega no añade streaming,
 Whisper ni los demás modelos de audio.cpp.
 
@@ -32,21 +33,22 @@ Un ejecutable empaquetado anteriormente no contiene estos cambios. Reinicia tamb
 EngineHost (detener/iniciar desde sus ajustes) si seguía ejecutándose: el host
 persistente conserva el código y el catálogo de modelos cargados.
 
-1. Abre **Ajustes → Motores TTS**. Higgs, Fish, Breeze y VoxCPM 2 tienen filas independientes,
+1. Abre **Ajustes → Motores TTS**. Higgs, Fish, Breeze, CosyVoice3 y VoxCPM 2 tienen filas independientes,
    inmediatamente después de F5-TTS Russian. Selecciona el modelo deseado.
 2. Elige el backend en sus detalles. En Windows se ofrecen CPU portable,
    NVIDIA/CUDA 12.4 y Vulkan portable. CPU es la selección inicial.
 3. Pulsa **Instalar modelo seleccionado + runtime**, revisa la licencia del modelo
    y acepta sus condiciones si corresponden a tu uso.
 4. Selecciona un WAV PCM limpio como referencia y escribe su transcripción.
-   Higgs requiere referencia; Fish, Breeze y VoxCPM 2 permiten generar sin ella. Puedes guardar
+   Higgs y CosyVoice3 requieren referencia; Fish, Breeze y VoxCPM 2 permiten generar sin ella. CosyVoice3
+   también necesita la transcripción exacta en modo zero-shot. Puedes guardar
    una referencia con nombre y seleccionarla después como voz.
    En **Voices** también aparecen las voces del catálogo con audio y transcripción,
-   para los seis paquetes. Al seleccionar una se descarga su referencia si es necesario
+   para los siete paquetes. Al seleccionar una se descarga su referencia si es necesario
    y se aplican automáticamente el WAV y el texto. Los catálogos ya guardados se
    adaptan al iniciar la aplicación, sin necesidad de sincronizarlos de nuevo.
    **Clone Voice** permite grabar o importar una referencia con transcripción;
-   al guardarla queda seleccionada y disponible para Higgs, Fish, Breeze y VoxCPM 2.
+   al guardarla queda seleccionada y disponible para Higgs, Fish, Breeze, CosyVoice3 y VoxCPM 2.
 5. Genera primero un párrafo corto. Comprueba pronunciación, continuidad y duración.
    Después prueba varios fragmentos y el botón de cancelar.
 6. Prueba **Cargar en memoria / Descargar de memoria**. Para cambiar de modelo
@@ -77,7 +79,7 @@ esas plataformas aún requieren una prueba real de distribución e inferencia.
 
 ## Host y MCP
 
-Higgs usa **200 caracteres** por defecto, Fish y VoxCPM 2 **400**, y Breeze **600**, tanto en la fragmentación
+Higgs usa **200 caracteres** por defecto, Fish y VoxCPM 2 **400**, y Breeze y CosyVoice3 **600**, tanto en la fragmentación
 de la aplicación (Advanced, una fila por modelo) como en el ajuste interno. Al
 actualizar, el antiguo valor predeterminado de Higgs de 400 pasa a 200; los tamaños
 personalizados distintos se conservan. Los parámetros de generación se guardan
@@ -85,8 +87,18 @@ por modelo; las referencias de voz se comparten.
 
 Cada fila ofrece Seleccionar, Instalar/Reinstalar o Reparar, Desinstalar y
 Cargar/Descargar de memoria según su estado. Desinstalar elimina únicamente los
-pesos de esa fila. El runtime verificado se reutiliza para los seis paquetes del mismo
+pesos de esa fila. El runtime verificado se reutiliza para los siete paquetes del mismo
 backend y versión; cambiar de backend puede requerir otro paquete nativo.
+
+### CosyVoice3: clonación y emociones
+
+CosyVoice3 ofrece tres modos nativos: clonación zero-shot con la transcripción
+exacta de la referencia, clonación entre idiomas y síntesis guiada por una
+instrucción. El último permite describir en lenguaje natural la emoción, el ritmo
+y la interpretación. Los comandos `{{emotion happy}}`, `{{emotion calm}}`,
+`{{emotion custom "Narradora cálida para dormir"}}` y `{{emotion off}}` cambian
+automáticamente cada segmento entre el modo de instrucción y el modo zero-shot.
+Los porcentajes se ignoran porque CosyVoice3 no expone una intensidad numérica calibrada.
 
 ### Etiquetas nativas de Higgs
 

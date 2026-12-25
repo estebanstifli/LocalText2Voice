@@ -49,6 +49,13 @@ MODELS = {
         "https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE",
         "BreezeBlue Research and Non-Commercial License. Model weights and self-hosted outputs are for research and non-commercial use. Languages: English and Chinese. Voice cloning requires a reference WAV and its exact transcript; voice design works without a reference.", False,
     ),
+    "cosyvoice3_q8_0": AudioCppModel(
+        "cosyvoice3_q8_0", "CosyVoice3 · Q8", "cosyvoice3",
+        "CosyVoice3-GGUF/cosyvoice3-q8_0.gguf",
+        2257658080, "ff31bb29ba5723809ec817c9fcc09a5f88d5d8ef6cfbc623edb5a7d7be8a6fca",
+        "https://github.com/QwenAudio/CosyVoice/blob/main/LICENSE",
+        "Apache-2.0. Multilingual zero-shot and cross-lingual voice cloning in Chinese, English, Japanese, Korean, German, Spanish, French, Italian, Russian and Cantonese. Instruction mode supports natural-language emotion and delivery control. A reference PCM WAV is always required; zero-shot mode also requires its exact transcript.", True,
+    ),
     "voxcpm2_q8_0": AudioCppModel(
         "voxcpm2_q8_0", "VoxCPM 2 · Q8", "voxcpm2",
         "VoxCPM2-GGUF/voxcpm2-q8_0.gguf",
@@ -79,6 +86,7 @@ DEFAULTS = {
     "instruction": "Speak clearly and naturally.", "guidance_scale": 1.0,
     "depth_temperature": 0.9,
     "num_inference_steps": 10,
+    "template_name": "zero_shot", "min_tokens": -1,
 }
 
 BREEZE_MODEL = "breeze_tts_2_q8_0"
@@ -86,12 +94,20 @@ BREEZE_FIELDS = ("instruction", "guidance_scale", "depth_temperature")
 VOXCPM_MODEL = "voxcpm2_q8_0"
 VOXCPM_MODELS = frozenset(key for key, spec in MODELS.items() if spec.family == "voxcpm2")
 VOXCPM_FIELDS = ("instruction", "guidance_scale", "num_inference_steps")
+COSYVOICE3_MODEL = "cosyvoice3_q8_0"
+COSYVOICE3_TEMPLATES = ("zero_shot", "cross_lingual", "instruct")
+COSYVOICE3_FIELDS = ("template_name", "instruction", "min_tokens", "num_inference_steps")
 
 
 def model_field_visible(model: str, key: str) -> bool:
-    if key in {*BREEZE_FIELDS, *VOXCPM_FIELDS}:
-        return key in (VOXCPM_FIELDS if model in VOXCPM_MODELS else BREEZE_FIELDS if model == BREEZE_MODEL else ())
-    return not (model in VOXCPM_MODELS and key in {"temperature", "top_p", "top_k"})
+    controlled = {*BREEZE_FIELDS, *VOXCPM_FIELDS, *COSYVOICE3_FIELDS}
+    if key in controlled:
+        fields = (COSYVOICE3_FIELDS if model == COSYVOICE3_MODEL else
+                  VOXCPM_FIELDS if model in VOXCPM_MODELS else
+                  BREEZE_FIELDS if model == BREEZE_MODEL else ())
+        return key in fields
+    return not ((model in VOXCPM_MODELS and key in {"temperature", "top_p", "top_k"}) or
+                (model == COSYVOICE3_MODEL and key in {"temperature", "top_p"}))
 
 
 def model_defaults(model: str) -> dict[str, Any]:
@@ -104,11 +120,16 @@ def model_defaults(model: str) -> dict[str, Any]:
     if model in VOXCPM_MODELS:
         defaults.update(instruction="", guidance_scale=2.0, max_tokens=4096,
                         text_chunk_size=400)
+    if model == COSYVOICE3_MODEL:
+        defaults.update(instruction="", template_name="zero_shot", min_tokens=-1,
+                        max_tokens=-1, top_k=25, num_inference_steps=10,
+                        text_chunk_size=600)
     return defaults
 
 
 MODEL_SETTING_KEYS = ("backend", "device", "temperature", "top_p", "top_k", "seed",
-                      "max_tokens", "text_chunk_size", *BREEZE_FIELDS, "num_inference_steps")
+                      "max_tokens", "min_tokens", "text_chunk_size", "template_name",
+                      *BREEZE_FIELDS, "num_inference_steps")
 
 
 def model_config(value: dict[str, Any], model: str | None = None) -> dict[str, Any]:
@@ -129,13 +150,14 @@ def model_config(value: dict[str, Any], model: str | None = None) -> dict[str, A
 def validated_config(value: dict[str, Any]) -> dict[str, Any]:
     config = model_config(value)
     if config["model"] not in MODELS:
-        raise ValueError("Select a supported audio.cpp model: Higgs, Fish S2 Pro, Breeze TTS 2 or VoxCPM 2 (Q8, BF16, Original).")
+        raise ValueError("Select a supported audio.cpp model: Higgs, Fish S2 Pro, Breeze TTS 2, CosyVoice3 or VoxCPM 2 (Q8, BF16, Original).")
     if config["backend"] not in {"cpu", "cuda", "vulkan", "metal"}:
         raise ValueError("Unsupported audio.cpp backend.")
     for key, low, high, integer in (
         ("device", 0, 64, True), ("temperature", 0.01, 1.99, False),
         ("top_p", 0.01, 1.0, False), ("top_k", 0 if config["model"] == BREEZE_MODEL else 1, 1000, True),
-        ("max_tokens", 1, 16384, True), ("text_chunk_size", 20, 2048, True),
+        ("max_tokens", -1 if config["model"] == COSYVOICE3_MODEL else 1, 16384, True),
+        ("text_chunk_size", 20, 2048, True),
         ("timeout_seconds", 10, 7200, True), ("seed", -1, 2147483647, True),
     ):
         number = float(config[key])
@@ -158,6 +180,28 @@ def validated_config(value: dict[str, Any]) -> dict[str, Any]:
             if not math.isfinite(number) or not low <= number <= high:
                 raise ValueError(f"Invalid Breeze {key}: expected {low} to {high}.")
             config[key] = number
+    if config["model"] == COSYVOICE3_MODEL:
+        template = str(config.get("template_name", "zero_shot")).strip()
+        if template not in COSYVOICE3_TEMPLATES:
+            raise ValueError("CosyVoice3 template must be zero_shot, cross_lingual or instruct.")
+        config["template_name"] = template
+        if not isinstance(config.get("instruction"), str):
+            raise ValueError("CosyVoice3 instruction must be text.")
+        config["instruction"] = " ".join(config["instruction"].split())
+        if len(config["instruction"]) > 2000:
+            raise ValueError("CosyVoice3 instruction must contain at most 2000 characters.")
+        min_tokens = float(config.get("min_tokens", -1))
+        if not math.isfinite(min_tokens) or not min_tokens.is_integer() or min_tokens < -1:
+            raise ValueError("Invalid CosyVoice3 min_tokens: use -1 for automatic or a non-negative integer.")
+        config["min_tokens"] = int(min_tokens)
+        if config["max_tokens"] == 0 or config["max_tokens"] < -1:
+            raise ValueError("Invalid CosyVoice3 max_tokens: use -1 for automatic or a positive integer.")
+        if config["min_tokens"] >= 0 and config["max_tokens"] > 0 and config["min_tokens"] > config["max_tokens"]:
+            raise ValueError("CosyVoice3 min_tokens cannot exceed max_tokens.")
+        steps = float(config["num_inference_steps"])
+        if not math.isfinite(steps) or not steps.is_integer() or not 1 <= steps <= 100:
+            raise ValueError("Invalid CosyVoice3 num_inference_steps: expected 1 to 100.")
+        config["num_inference_steps"] = int(steps)
     return config
 
 

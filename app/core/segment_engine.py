@@ -6,7 +6,7 @@ speaker IDs always come from the destination, never from the source engine.
 from copy import deepcopy
 import re
 
-from app.tts.audiocpp_config import BREEZE_MODEL, VOXCPM_MODELS, MODELS
+from app.tts.audiocpp_config import BREEZE_MODEL, VOXCPM_MODELS, COSYVOICE3_MODEL, MODELS
 from app.utils.paths import resolve_large_asset_path
 
 POST_SPEED_ENGINES = {'chatterbox', 'audiocpp', 'qwen', 'indextts', 'omnivoice', 'gemini', 'elevenlabs'}
@@ -31,7 +31,7 @@ def clones(config):
 
 def instruction_key(config):
     engine = config.get('engine')
-    if engine == 'audiocpp' and config.get('model') in {BREEZE_MODEL, *VOXCPM_MODELS}:
+    if engine == 'audiocpp' and config.get('model') in {BREEZE_MODEL, COSYVOICE3_MODEL, *VOXCPM_MODELS}:
         return 'instruction'
     if engine == 'indextts':
         return 'emo_text'
@@ -113,6 +113,8 @@ def validate_destination(config, source_language=None):
         allowed = {'ru'}
     elif engine == 'audiocpp' and model == BREEZE_MODEL:
         allowed = {'en', 'zh'}
+    elif engine == 'audiocpp' and model == COSYVOICE3_MODEL:
+        allowed = {'auto', 'zh', 'en', 'ja', 'ko', 'de', 'es', 'fr', 'it', 'ru', 'yue'}
     elif engine == 'chatterbox' and model in {'turbo', 'original'}:
         allowed = {'en'}
     elif engine == 'qwen':
@@ -131,7 +133,9 @@ def validate_destination(config, source_language=None):
         engine == 'audiocpp' and MODELS[model].requires_reference)
     if (required or reference) and (not reference or not resolve_large_asset_path(reference).is_file()):
         raise ValueError('segment_engine_missing_reference')
-    if reference and (engine in {'qwen', 'f5_russian'} or model == BREEZE_MODEL) and not str(config.get('reference_text', '')).strip():
+    transcript_required = (model == BREEZE_MODEL or
+                           (model == COSYVOICE3_MODEL and config.get('template_name', 'zero_shot') == 'zero_shot'))
+    if reference and (engine in {'qwen', 'f5_russian'} or transcript_required) and not str(config.get('reference_text', '')).strip():
         raise ValueError('segment_engine_missing_transcript')
     if reference and engine == 'audiocpp':
         import wave

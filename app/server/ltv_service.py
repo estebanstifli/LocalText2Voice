@@ -39,7 +39,10 @@ from app.tts.engine_registry import TTS_ENGINES, create_tts_engine
 from app.tts.f5_russian_manager import F5RussianManager
 from app.tts.kokoro_python_manager import KokoroPythonManager
 from app.tts.indextts_manager import IndexTTSManager
-from app.tts.audiocpp_config import VOXCPM_MODELS, DEFAULTS as AUDIOCPP_DEFAULTS, MODELS as AUDIOCPP_MODELS, model_config as audiocpp_model_config, resolve_voice as audiocpp_resolve_voice
+from app.tts.audiocpp_config import (VOXCPM_MODELS, COSYVOICE3_MODEL, COSYVOICE3_TEMPLATES,
+                                     DEFAULTS as AUDIOCPP_DEFAULTS, MODELS as AUDIOCPP_MODELS,
+                                     model_config as audiocpp_model_config,
+                                     resolve_voice as audiocpp_resolve_voice)
 from app.tts.audiocpp_manager import AudioCppManager
 from app.tts.indextts_config import DEFAULTS as INDEXTTS_DEFAULTS, LICENSE_URL as INDEXTTS_LICENSE_URL
 from app.tts.omnivoice_manager import OmniVoiceManager
@@ -217,6 +220,14 @@ class LocalText2VoiceService:
                 model["supports_voice_design"] = model["family"] in {"breeze_tts", "voxcpm2"}
                 if model["supports_voice_design"]:
                     model["voice_design_languages"] = ["en", "zh"] if model["family"] == "breeze_tts" else sorted(VOX_LANGUAGES)
+                if model["id"] == COSYVOICE3_MODEL:
+                    model.update(
+                        supports_voice_cloning=True,
+                        requires_reference=True,
+                        supports_emotion_control=True,
+                        templates=list(COSYVOICE3_TEMPLATES),
+                        languages=["zh", "en", "ja", "ko", "de", "es", "fr", "it", "ru", "yue"],
+                    )
         return engines
 
     def engine_status(self) -> dict[str, dict[str, Any]]:

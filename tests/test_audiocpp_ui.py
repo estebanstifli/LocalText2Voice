@@ -9,14 +9,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QDialog, QPushButton
 
-from app.tts.audiocpp_config import VOXCPM_MODELS
+from app.tts.audiocpp_config import VOXCPM_MODELS, COSYVOICE3_MODEL
 from app.core.settings_manager import SettingsManager
 from app.ui.audiocpp_settings import AudioCppInstallWorker
 from app.ui.main_window import MainWindow
 from app.ui.voxcpm_voice_design_dialog import VoxCPMVoiceDesignDialog
 
 
-@pytest.mark.parametrize("model_id", ["higgs_audio_tts_4b_q8_0", "fish_audio_s2_pro_q8_0", "breeze_tts_2_q8_0", *sorted(VOXCPM_MODELS)])
+@pytest.mark.parametrize("model_id", ["higgs_audio_tts_4b_q8_0", "fish_audio_s2_pro_q8_0", "breeze_tts_2_q8_0", COSYVOICE3_MODEL, *sorted(VOXCPM_MODELS)])
 def test_optional_engine_configuration_voice_selection_and_persistence(tmp_path, monkeypatch, model_id):
     application = QApplication.instance() or QApplication([])
     monkeypatch.setenv("LOCALTEXT2VOICE_ASSETS_BASE_DIR", str(tmp_path / "assets"))
@@ -73,7 +73,7 @@ def test_optional_engine_configuration_voice_selection_and_persistence(tmp_path,
         assert persisted["model"] == model_id
         assert persisted["voices"]["Narradora"]["reference_audio_path"] == str(reference)
         assert window.audiocpp_chunk_size_spin.value() == 200
-        assert window.audiocpp_fields["text_chunk_size"].value() == (200 if model_id.startswith("higgs") else 600 if model_id.startswith("breeze") else 400)
+        assert window.audiocpp_fields["text_chunk_size"].value() == (200 if model_id.startswith("higgs") else 600 if model_id.startswith(("breeze", "cosyvoice")) else 400)
         from app.tts.audiocpp_config import MODELS
         table_rows = window._engine_table_rows()
         ids = [row["engine_id"] for row in table_rows]
@@ -113,7 +113,7 @@ def test_optional_engine_configuration_voice_selection_and_persistence(tmp_path,
         window._select_tts_engine("audiocpp:" + model_id)
         from app.tts.higgs_tags import TAG_GROUPS
         menus = window.markup_emotion_menu.actions()
-        assert [action.text() for action in menus] == ["Chatterbox", "IndexTTS", "Higgs", "Fish Audio", "Breeze TTS 2", "VoxCPM 2"]
+        assert [action.text() for action in menus] == ["Chatterbox", "IndexTTS", "Higgs", "Fish Audio", "Breeze TTS 2", "CosyVoice3", "VoxCPM 2"]
         for category_action, (category, _, tags) in zip(menus[2].menu().actions(), TAG_GROUPS):
             for action, (value, _, vocal_text) in zip(category_action.menu().actions(), tags):
                 window.text_editor.setPlainText("Texto para narrar.")
@@ -142,10 +142,16 @@ def test_optional_engine_configuration_voice_selection_and_persistence(tmp_path,
         breeze_menus[0].menu().actions()[0].trigger()
         assert window.text_editor.toPlainText() == '{{emotion happy}}Hello.'
         assert window.breeze_chunk_size_spin.value() == 600
+        assert window.cosyvoice3_chunk_size_spin.value() == 600
         assert window.voxcpm_chunk_size_spin.value() == 400
-        assert window.audiocpp_fields["num_inference_steps"].isHidden() == (model_id not in VOXCPM_MODELS)
-        assert window.audiocpp_fields["temperature"].isHidden() == (model_id in VOXCPM_MODELS)
-        voxcpm_actions = menus[5].menu().actions()[0].menu().actions()
+        assert window.audiocpp_fields["num_inference_steps"].isHidden() == (model_id not in {*VOXCPM_MODELS, COSYVOICE3_MODEL})
+        assert window.audiocpp_fields["temperature"].isHidden() == (model_id in {*VOXCPM_MODELS, COSYVOICE3_MODEL})
+        cosyvoice_actions = menus[5].menu().actions()[0].menu().actions()
+        for action, expected in ((cosyvoice_actions[0], '{{emotion happy}}'), (cosyvoice_actions[-1], '{{emotion off}}'), (cosyvoice_actions[-2], '{{emotion custom ""}}')):
+            window.text_editor.setPlainText("Hola.")
+            action.trigger()
+            assert window.text_editor.toPlainText() == expected + "Hola."
+        voxcpm_actions = menus[6].menu().actions()[0].menu().actions()
         for action, expected in ((voxcpm_actions[0], '{{emotion happy}}'), (voxcpm_actions[-1], '{{emotion off}}'), (voxcpm_actions[-2], '{{emotion custom ""}}')):
             window.text_editor.setPlainText("Hola.")
             action.trigger()
@@ -160,6 +166,14 @@ def test_optional_engine_configuration_voice_selection_and_persistence(tmp_path,
             assert not window.audiocpp_fields["instruction"].isHidden()
             assert window.audiocpp_fields["instruction"].text() == "Speak with joy."
             assert window.audiocpp_fields["top_k"].value() == 0
+        if model_id == COSYVOICE3_MODEL:
+            assert not window.audiocpp_fields["template_name"].isHidden()
+            assert window.audiocpp_fields["reference_text"].isHidden() is False
+            assert window.audiocpp_fields["instruction"].isHidden()
+            window.audiocpp_fields["template_name"].setCurrentIndex(
+                window.audiocpp_fields["template_name"].findData("instruct"))
+            assert window.audiocpp_fields["reference_text"].isHidden()
+            assert not window.audiocpp_fields["instruction"].isHidden()
         gallery = window.voice_gallery_manager
         gallery._replace_catalog(gallery._expand_compatible_documents([{
             "id": "omnivoice_es_catalogo", "engine": "omnivoice", "name": "Voz del catálogo",

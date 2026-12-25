@@ -10,7 +10,10 @@ from PySide6.QtWidgets import (
 )
 
 from app.tts.indextts_config import DEFAULTS as INDEX_DEFAULTS, EMOTIONS, validated_config as validate_index
-from app.tts.audiocpp_config import MODELS, BREEZE_MODEL, BREEZE_FIELDS, VOXCPM_MODELS, model_field_visible, model_config, validated_config as validate_audiocpp
+from app.tts.audiocpp_config import (MODELS, BREEZE_MODEL, VOXCPM_MODELS,
+                                     COSYVOICE3_MODEL, COSYVOICE3_TEMPLATES,
+                                     model_field_visible, model_config,
+                                     validated_config as validate_audiocpp)
 from app.tts.indextts_emotions import EMOTION_PRESETS
 from app.tts.chatterbox_tags import prepare_text
 from .widgets import FilePicker
@@ -137,7 +140,8 @@ class SegmentDetailDialog(QDialog):
         emotion_form = None
         breeze = self.engine == "audiocpp" and self.config.get("model") == BREEZE_MODEL
         voxcpm = self.engine == "audiocpp" and self.config.get("model") in VOXCPM_MODELS
-        if self.engine == "indextts" or breeze or voxcpm:
+        cosyvoice = self.engine == "audiocpp" and self.config.get("model") == COSYVOICE3_MODEL
+        if self.engine == "indextts" or breeze or voxcpm or cosyvoice:
             _, emotion_form = self._tab(translate("higgs_category_emotion", "Emotions"))
         general_keys = {"voice", "speaker", "speaker_id", "language", "lang", "locale",
                         "reference_audio_path", "reference_text", "model_path", "config_path"}
@@ -182,24 +186,37 @@ class SegmentDetailDialog(QDialog):
             self.preset_combo.currentIndexChanged.connect(self._preset_changed)
             self.fields["emotion_mode"].currentIndexChanged.connect(self._emotion_mode_changed)
             self._emotion_mode_changed()
-        if breeze or voxcpm:
+        if breeze or voxcpm or cosyvoice:
             from app.tts.breeze_tags import EMOTION_INSTRUCTIONS, STYLE_INSTRUCTIONS
             if voxcpm:
                 from app.tts.voxcpm_tags import EMOTION_INSTRUCTIONS
                 STYLE_INSTRUCTIONS = {}
+            elif cosyvoice:
+                from app.tts.cosyvoice3_tags import EMOTION_INSTRUCTIONS, STYLE_INSTRUCTIONS
             self.breeze_preset_combo = QComboBox()
             self.breeze_preset_combo.addItem(translate("custom", "Custom"), None)
-            self.breeze_preset_combo.addItem(translate("indextts_emotion_off", "Off"), "" if voxcpm else "Speak clearly and naturally.")
+            self.breeze_preset_combo.addItem(
+                translate("indextts_emotion_off", "Off"),
+                "" if voxcpm or cosyvoice else "Speak clearly and naturally.",
+            )
             for name, instruction in {**EMOTION_INSTRUCTIONS, **STYLE_INSTRUCTIONS}.items():
                 label_key = "breeze_style_" + name.lower() if name in STYLE_INSTRUCTIONS else "indextts_emotion_" + name
                 self.breeze_preset_combo.addItem(translate(label_key, name.capitalize()), instruction)
-            self.breeze_preset_combo.currentIndexChanged.connect(
-                lambda: self.fields["instruction"].setPlainText(self.breeze_preset_combo.currentData())
-                if self.breeze_preset_combo.currentData() is not None else None)
+            def apply_instruction_preset():
+                instruction = self.breeze_preset_combo.currentData()
+                if instruction is None:
+                    return
+                self.fields["instruction"].setPlainText(instruction)
+                if cosyvoice and "template_name" in self.fields:
+                    template = self.fields["template_name"]
+                    template.setCurrentIndex(template.findData("instruct" if instruction else "zero_shot"))
+            self.breeze_preset_combo.currentIndexChanged.connect(apply_instruction_preset)
             emotion_form.addRow(translate("preset", "Preset"), self.breeze_preset_combo)
             help_label = QLabel(translate("breeze_instruction_help", "Describe emotion, pace or voice in the same language as the text (English or Chinese). Instructions are sent separately; vocal events such as (laugh) belong in the text."))
             if voxcpm:
                 help_label.setText(translate("voxcpm_instruction_help", "Describe the emotion or delivery without parentheses. The instruction is prefixed to every chunk automatically. Off leaves the instruction empty."))
+            elif cosyvoice:
+                help_label.setText(translate("cosyvoice3_instruction_help", "Choose an emotion preset or write a natural-language delivery instruction. This switches CosyVoice3 to instruction mode; Off returns to zero-shot cloning."))
             help_label.setWordWrap(True)
             emotion_form.addRow(help_label)
         self.voice_combo.currentIndexChanged.connect(self._voice_changed)
@@ -238,6 +255,13 @@ class SegmentDetailDialog(QDialog):
         return content, form
 
     def _field(self, key, value):
+        if key == "template_name":
+            combo = QComboBox()
+            for template in COSYVOICE3_TEMPLATES:
+                combo.addItem(self.tr_text("cosyvoice3_template_" + template,
+                                          template.replace("_", " ").title()), template)
+            combo.setCurrentIndex(max(0, combo.findData(value)))
+            return combo
         if key == "emotion_mode":
             combo = QComboBox()
             for mode, label in (("reference", "Voice reference"), ("vector", "Emotion vector"), ("text", "Description"), ("auto", "Automatic from text"), ("audio", "Emotion reference audio")):

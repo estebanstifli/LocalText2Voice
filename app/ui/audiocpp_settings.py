@@ -8,7 +8,9 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QFormLayout, QHBoxLayout, QLabel,
                               QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QPushButton)
 
-from app.tts.audiocpp_config import DEFAULTS, MODELS, MODEL_SETTING_KEYS, BREEZE_MODEL, BREEZE_FIELDS, model_config, model_field_visible
+from app.tts.audiocpp_config import (DEFAULTS, MODELS, MODEL_SETTING_KEYS, BREEZE_MODEL,
+                                     COSYVOICE3_MODEL,
+                                     model_config, model_field_visible)
 from app.tts.audiocpp_manager import runtime_key
 from app.tts.base import TTSEngineError
 from app.utils.paths import resolve_large_asset_path
@@ -83,7 +85,7 @@ class AudioCppSettingsMixin:
         panel = QWidget()
         self.audiocpp_panel = panel
         layout = QVBoxLayout(panel)
-        info = QLabel(self.tr("audiocpp_help", "Download a native runtime once, then install Higgs, Fish, Breeze or VoxCPM 2 GGUF. Generation runs locally. For voice cloning, choose a PCM WAV and its transcript. CPU can be slow for these models."))
+        info = QLabel(self.tr("audiocpp_help", "Download a native runtime once, then install Higgs, Fish, Breeze, CosyVoice3 or VoxCPM 2 GGUF. Generation runs locally. For voice cloning, choose a PCM WAV and its transcript. CPU can be slow for these models."))
         info.setWordWrap(True)
         layout.addWidget(info)
         form = QFormLayout()
@@ -104,6 +106,15 @@ class AudioCppSettingsMixin:
         reference = QLineEdit()
         self.audiocpp_fields["reference_text"] = reference
         form.addRow(self.tr("reference_text", "Reference transcript"), reference)
+        template = QComboBox()
+        for value, label in (
+            ("zero_shot", self.tr("cosyvoice3_template_zero_shot", "Zero-shot cloning")),
+            ("cross_lingual", self.tr("cosyvoice3_template_cross_lingual", "Cross-lingual cloning")),
+            ("instruct", self.tr("cosyvoice3_template_instruct", "Emotion / instruction")),
+        ):
+            template.addItem(label, value)
+        self.audiocpp_fields["template_name"] = template
+        form.addRow(self.tr("cosyvoice3_template", "CosyVoice3 mode"), template)
         self.audiocpp_voice_combo = QComboBox()
         self.audiocpp_voice_combo.addItem(self.tr("custom", "Custom"), "")
         for name in self.audiocpp_voices:
@@ -123,7 +134,8 @@ class AudioCppSettingsMixin:
             ("temperature", "Temperature", 0.01, 1.99, False),
             ("top_p", "Top-p", 0.01, 1.0, False), ("top_k", "Top-k", 1, 1000, True),
             ("seed", "Seed (-1: random)", -1, 2147483647, True),
-            ("max_tokens", "Maximum tokens", 1, 16384, True),
+            ("max_tokens", "Maximum tokens", -1, 16384, True),
+            ("min_tokens", "Minimum tokens (-1: automatic)", -1, 16384, True),
             ("text_chunk_size", "Internal chunk size", 20, 2048, True),
             ("num_inference_steps", "Diffusion steps", 1, 100, True),
         ):
@@ -183,6 +195,10 @@ class AudioCppSettingsMixin:
         blocked = top_k.blockSignals(True)
         top_k.setMinimum(0 if config["model"] == BREEZE_MODEL else 1)
         top_k.blockSignals(blocked)
+        max_tokens = self.audiocpp_fields["max_tokens"]
+        blocked = max_tokens.blockSignals(True)
+        max_tokens.setMinimum(-1 if config["model"] == COSYVOICE3_MODEL else 1)
+        max_tokens.blockSignals(blocked)
         for key, widget in self.audiocpp_fields.items():
             previous = widget.blockSignals(True)
             if isinstance(widget, QComboBox):
@@ -298,7 +314,13 @@ class AudioCppSettingsMixin:
         for widget in self.audiocpp_fields.values():
             widget.setEnabled(not busy)
         for key, widget in self.audiocpp_fields.items():
-            self.audiocpp_form.setRowVisible(widget, model_field_visible(spec.id, key))
+            visible = model_field_visible(spec.id, key)
+            if spec.id == COSYVOICE3_MODEL:
+                if key == "reference_text":
+                    visible = config["template_name"] == "zero_shot"
+                elif key == "instruction":
+                    visible = config["template_name"] == "instruct"
+            self.audiocpp_form.setRowVisible(widget, visible)
         for key, button in self.audiocpp_buttons.items():
             button.setEnabled(not busy and (key == "install" or ready))
         self._configure_preload_button(self.audiocpp_buttons["load"], "audiocpp:" + spec.id, ready and not busy)

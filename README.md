@@ -31,7 +31,20 @@ LocalText2Voice is a free desktop app for long-form AI voice and video productio
 
 The workflow is designed for long projects: import or write a script, generate narration, review and correct segments, build an audio mix, then use Video Storyboard to plan scenes, generate visuals, assemble motion, and render a long-form MP4. Local engines keep data on the user's computer; cloud providers are optional and clearly configured.
 
-## What's New In 3.0.2
+## What's New In 3.0.3
+
+- **CosyVoice3 Q8 with audio.cpp:** optional local voice cloning, cross-lingual
+  cloning and instruction-based emotion control, with shared Voice Gallery references.
+- **Consistent controls:** configure the model in Settings, adjust individual
+  segments in Review, or use the existing MCP generation tools.
+- **Emotion markup:** `{{emotion happy}}`, custom delivery instructions and
+  `{{emotion off}}` select the appropriate CosyVoice3 mode. Zero-shot cloning
+  requires the exact reference transcript; every mode requires reference audio.
+- **Download diagnostics:** clearer errors and progress when retrieving model licenses.
+
+See the [3.0.3 release notes](docs/releases/v3.0.3.md) and [changelog](CHANGELOG.md).
+
+### Also Included From 3.0.2
 
 - **Resume interrupted narration:** continue an existing project without repeating
   valid segments while the Stage 1 script remains unchanged, or explicitly regenerate
@@ -56,7 +69,7 @@ See the [3.0.2 release notes](docs/releases/v3.0.2.md) and [changelog](CHANGELOG
 
 The shared runtime is pinned to **audio.cpp v0.9.5**, reusing existing GGUF weights.
 
-- **Optional audio.cpp engines:** Higgs Audio v3 TTS 4B Q8, Fish Audio S2 Pro Q8, Breeze TTS 2 Q8 and VoxCPM 2 (Q8, BF16 or Original GGUF)
+- **Optional audio.cpp engines:** Higgs Audio v3 TTS 4B Q8, Fish Audio S2 Pro Q8, Breeze TTS 2 Q8, CosyVoice3 Q8 and VoxCPM 2 (Q8, BF16 or Original GGUF)
   use a shared native runtime, with CPU, CUDA or Vulkan packages on Windows.
   Runtime and model weights are downloaded on demand, not bundled in the installer.
 - **A growing native catalog:** audio.cpp is the direction for adding more local
@@ -122,7 +135,7 @@ inputs, character-based estimates and configurable Qwen/Chatterbox chunk packing
 ## See LocalText2Voice In Action
 
 Optional audio.cpp integration supports native Higgs Audio v3 TTS 4B Q8, Fish
-Audio S2 Pro Q8, Breeze TTS 2 Q8 and VoxCPM 2 (Q8, BF16 or Original GGUF) inference, downloadable from TTS settings. See the
+Audio S2 Pro Q8, Breeze TTS 2 Q8, CosyVoice3 Q8 and VoxCPM 2 (Q8, BF16 or Original GGUF) inference, downloadable from TTS settings. See the
 [setup and testing guide (Spanish)](docs/AUDIOCPP.es.md) for requirements, model
 licenses, MCP parameters and first-delivery limits.
 
@@ -301,6 +314,7 @@ LocalText2Voice supports multiple voice generation engines through a modular TTS
 | Higgs Audio v3 TTS 4B (audio.cpp) | Optional local CPU/CUDA/Vulkan | Reference-voice cloning with native emotion, style and prosody tags | Q8 GGUF; reference audio required; [model and license](https://huggingface.co/bosonai/higgs-tts-3-4b) |
 | Fish Audio S2 Pro (audio.cpp) | Optional local CPU/CUDA/Vulkan | Expressive narration with optional voice cloning and native vocal tags | Q8 GGUF; [model and license](https://huggingface.co/fishaudio/s2-pro); Built with Fish Audio |
 | Breeze TTS 2 (audio.cpp) | Optional local CPU/CUDA/Vulkan | English/Chinese voice design and cloning with emotion instructions | Q8 GGUF; cloning requires a reference WAV and exact transcript; [model and license](https://huggingface.co/BreezeBlue/Breeze-TTS-2) |
+| CosyVoice3 (audio.cpp) | Optional local CPU/CUDA/Vulkan | Multilingual zero-shot/cross-lingual cloning with natural-language emotion instructions | Q8 GGUF; reference WAV required; Apache-2.0; [model and license](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512) |
 | VoxCPM 2 (audio.cpp) | Optional local CPU/CUDA/Vulkan | Multilingual voice design and controllable speaker-reference cloning | Q8, BF16 and Original GGUF; [model and license](https://huggingface.co/openbmb/VoxCPM2) |
 | OpenAI TTS | Cloud API | High-quality remote TTS | Optional API key |
 | ElevenLabs | Cloud API | Commercial voices and voice design workflows | Optional API key |
@@ -977,7 +991,7 @@ detailed video about the project for the Russian-speaking community.
 
 Special thanks to [audio.cpp](https://github.com/0xShug0/audio.cpp) and its
 contributors for the shared native runtime that powers our Higgs Audio v3,
-Fish Audio S2 Pro, Breeze TTS 2 and VoxCPM 2 integration.
+Fish Audio S2 Pro, Breeze TTS 2, CosyVoice3 and VoxCPM 2 integration.
 
 ## TTS Engine And Model Credits
 

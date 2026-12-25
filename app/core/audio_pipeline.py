@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.tts.audiocpp_config import VOXCPM_MODELS
+from app.tts.audiocpp_config import VOXCPM_MODELS, COSYVOICE3_MODEL
 
 import difflib
 import errno
@@ -1105,9 +1105,10 @@ class AudioPipeline:
             self._apply_config_overrides(config, overrides)
 
         emotion = state.get("emotion")
-        if engine == "audiocpp" and config.get("model") in {"breeze_tts_2_q8_0", *VOXCPM_MODELS} and isinstance(emotion, dict):
-            if "instruction" in emotion:
-                config["instruction"] = emotion["instruction"]
+        if engine == "audiocpp" and config.get("model") in {"breeze_tts_2_q8_0", COSYVOICE3_MODEL, *VOXCPM_MODELS} and isinstance(emotion, dict):
+            for key in ("instruction", "template_name"):
+                if key in emotion:
+                    config[key] = emotion[key]
         if engine == "indextts" and isinstance(emotion, dict):
             # A vector preset overrides textual guidance, including global presets.
             config.pop("instruct", None)

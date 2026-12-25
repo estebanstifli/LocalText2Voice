@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.tts.audiocpp_config import VOXCPM_MODELS
+from app.tts.audiocpp_config import VOXCPM_MODELS, COSYVOICE3_MODEL
 
 import difflib
 import json
@@ -1114,19 +1114,24 @@ class LTVMarkupCompiler:
                 flush_text()
                 if isinstance(event.value, dict):
                     pending_config_overrides.update(event.value)
-                    if {"instruct", "instruction", "emo_text", "emotion_mode", "emo_vector"} & event.value.keys():
+                    if {"instruct", "instruction", "template_name", "emo_text", "emotion_mode", "emo_vector"} & event.value.keys():
                         pending_emotion = None
             elif event.type == "emotion":
                 flush_text()
                 pending_emotion = None
                 if backend.casefold() == "indextts" and "emotion_mode" in event.value:
                     pending_emotion = dict(event.value)
-                elif backend.casefold() == "audiocpp" and model in {"breeze_tts_2_q8_0", *VOXCPM_MODELS}:
+                elif backend.casefold() == "audiocpp" and model in {"breeze_tts_2_q8_0", COSYVOICE3_MODEL, *VOXCPM_MODELS}:
                     if model in VOXCPM_MODELS:
                         from app.tts.voxcpm_tags import emotion_instruction
+                    elif model == COSYVOICE3_MODEL:
+                        from app.tts.cosyvoice3_tags import emotion_instruction
                     else:
                         from app.tts.breeze_tags import emotion_instruction
-                    pending_emotion = {"instruction": emotion_instruction(str(event.attrs.get("name", "off")), event.value)}
+                    instruction = emotion_instruction(str(event.attrs.get("name", "off")), event.value)
+                    pending_emotion = {"instruction": instruction}
+                    if model == COSYVOICE3_MODEL:
+                        pending_emotion["template_name"] = "instruct" if instruction else "zero_shot"
                     if event.value.get("emo_alpha", 1) not in {0, 1}:
                         warnings.append(f"{model} uses natural-language instructions; numeric emotion intensity ignored: {event.raw}.")
                 elif backend.casefold() == "chatterbox":
